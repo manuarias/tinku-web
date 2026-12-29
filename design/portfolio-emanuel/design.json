@@ -1,0 +1,34 @@
+{
+  "title": "Sitio personal de Emanuel Arias",
+  "brief": "Sitio personal de presentación y portfolio de Emanuel Arias, desarrollador de software. Una sola página (Hero, Experiencia, Proyectos, Sobre mí, Contacto), minimalista, bilingüe ES→EN. Público: clientes y gente que busca contratarlo.",
+  "artboards": [
+    {
+      "file": "01-papel.html",
+      "title": "Papel",
+      "tradeoff": "Editorial y cálido, una columna para leer de corrido; menos escaneable para quien viene a buscar rápido.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-indice.html",
+      "title": "Índice",
+      "tradeoff": "Ficha con índice lateral y filas alineadas: muy escaneable y sobria; más convencional, menos personal.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-noche.html",
+      "title": "Noche",
+      "tradeoff": "Modo oscuro con acento lima: identidad fuerte de desarrollador; el tema oscuro es un cliché y cansa para leer mucho.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-noche-papel.html",
+      "title": "Noche + Papel",
+      "tradeoff": "La estructura de Noche con la tipografía serif de Papel y un botón para pasar de tema oscuro (lima) a claro (crema y rust). Dos paletas para mantener; el cambio de tema hay que recordarlo entre visitas.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

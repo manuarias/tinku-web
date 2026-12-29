@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/*
+ * Paleta del artboard design/portfolio-emanuel/04-noche-papel.html
+ * (los tokens definitivos se conectan al implementar la página):
+ *
+ * Tema Noche (por defecto)
+ *   --bg:      #0d0e10
+ *   --surface: #131519
+ *   --rule:    #26282d
+ *   --ink:     #e9e7e2
+ *   --soft:    #d6d4ce
+ *   --muted:   #9a978f
+ *   --accent:  #c8f560
+ *
+ * Tema Papel (claro)
+ *   --bg:      #f7f3ea
+ *   --surface: #efe9dc
+ *   --rule:    #ddd5c6
+ *   --ink:     #1e1b16
+ *   --soft:    #6b6257
+ *   --muted:   #6b6257
+ *   --accent:  #8a3418
+ */

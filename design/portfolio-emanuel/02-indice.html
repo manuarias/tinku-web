@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emanuel Arias — Desarrollador de software</title>
+<style>
+  :root{
+    --bg:#faf8f5;
+    --ink:#1a1a1e;
+    --muted:#65606e;
+    --rule:#e4ded3;
+    --accent:#4c1d95;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;display:flex;min-height:100vh;-webkit-font-smoothing:antialiased}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} }
+  a{color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+  aside{
+    width:320px;flex:0 0 320px;position:sticky;top:0;height:100vh;
+    padding:44px 36px 32px;border-right:1px solid var(--rule);
+    display:flex;flex-direction:column;justify-content:space-between;gap:32px;overflow:auto;
+  }
+  .id h1{font-size:26px;letter-spacing:-.02em;margin:0 0 8px;font-weight:650}
+  .id .role{font-size:14px;color:var(--muted);margin:0 0 2px}
+  .id .loc{font-size:13px;color:var(--muted);margin:0}
+  .index{margin-top:40px;border-top:1px solid var(--rule)}
+  .index a{display:flex;gap:14px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--rule);text-decoration:none;font-size:14px}
+  .index a:hover{color:var(--accent)}
+  .index .n{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .side-foot{font-size:13px;display:flex;flex-direction:column;gap:8px}
+  .side-foot a{text-decoration:none;color:var(--muted)}
+  .side-foot a:hover{color:var(--ink);text-decoration:underline}
+  .lang{all:unset;cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.06em;border:1px solid var(--rule);padding:3px 8px;border-radius:999px;color:var(--muted);align-self:flex-start;margin-top:6px}
+  .lang:hover{color:var(--ink);border-color:var(--muted)}
+  .lang:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  main{flex:1;min-width:0;padding:64px 64px 96px;max-width:1060px}
+  .lead{font-size:clamp(22px,2.6vw,30px);line-height:1.32;letter-spacing:-.015em;max-width:760px;margin:24px 0 72px}
+  .lead strong{font-weight:600}
+
+  section{border-top:1px solid var(--rule);padding:26px 0 56px}
+  .kicker{display:flex;align-items:baseline;gap:12px;font-family:var(--mono);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:28px}
+  .kicker h2{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.12em;margin:0;color:var(--ink)}
+
+  .job-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .job h3{font-size:24px;margin:0;letter-spacing:-.015em;font-weight:600}
+  .date{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+  .roles{font-size:13px;color:var(--muted);margin:6px 0 18px}
+  ul.dash{list-style:none;margin:0;padding:0;max-width:720px}
+  ul.dash li{position:relative;padding-left:20px;margin:0 0 10px;font-size:15.5px;line-height:1.5}
+  ul.dash li::before{content:"";position:absolute;left:0;top:.62em;width:9px;height:1px;background:var(--muted)}
+
+  .rows{margin-top:28px;border-top:1px solid var(--rule)}
+  .row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.6fr) auto;gap:16px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--rule);font-size:14.5px}
+  .row .org{font-weight:600}
+  .row .what{color:var(--muted)}
+  .row .date{font-size:12px}
+
+  .prow{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:20px;align-items:start;padding:20px 0;border-bottom:1px solid var(--rule)}
+  .prow:first-of-type{border-top:1px solid var(--rule)}
+  .prow h3{font-size:18px;margin:0;font-weight:600;letter-spacing:-.01em}
+  .prow p{margin:0;font-size:15px;color:var(--ink);max-width:560px}
+  .prow .tag{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);border:1px solid currentColor;border-radius:999px;padding:2px 7px;margin-top:6px}
+  .prow .out{font-family:var(--mono);font-size:12px;color:var(--accent);text-decoration:none;white-space:nowrap}
+  .prow .out:hover{text-decoration:underline}
+  .prow .out::after{content:" →"}
+
+  .about p{max-width:640px;font-size:16.5px;line-height:1.62;margin:0 0 16px}
+  .about p:last-child{margin-bottom:0}
+
+  .contact .big{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.02em;font-weight:600;margin:0 0 10px;line-height:1.15}
+  .contact a.mail{font-family:var(--mono);font-size:15px;color:var(--accent);text-decoration:none}
+  .contact a.mail:hover{text-decoration:underline}
+
+  footer{padding-top:24px;font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:900px){
+    body{display:block}
+    aside{position:static;width:auto;height:auto;border-right:0;border-bottom:1px solid var(--rule);padding:28px 24px 24px;gap:20px}
+    .index{margin-top:20px}
+    .index a{padding:8px 0}
+    main{padding:36px 24px 72px}
+    .lead{margin:8px 0 44px}
+    .prow{grid-template-columns:1fr;gap:8px}
+    .row{grid-template-columns:1fr;gap:2px}
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div>
+    <div class="id">
+      <h1>Emanuel Arias</h1>
+      <p class="role" data-t="hero.role">Desarrollador de software</p>
+      <p class="loc" data-t="hero.loc">Tandil, Argentina</p>
+    </div>
+    <nav class="index" aria-label="Secciones">
+      <a href="#experiencia"><span class="n">01</span> <span data-t="nav.exp">Experiencia</span></a>
+      <a href="#proyectos"><span class="n">02</span> <span data-t="nav.proj">Proyectos</span></a>
+      <a href="#sobre-mi"><span class="n">03</span> <span data-t="nav.about">Sobre mí</span></a>
+      <a href="#contacto"><span class="n">04</span> <span data-t="nav.contact">Contacto</span></a>
+    </nav>
+  </div>
+  <div class="side-foot">
+    <a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a>
+    <a href="https://github.com/manuarias" rel="noopener">GitHub</a>
+    <a href="https://www.linkedin.com/in/ariasemanuel" rel="noopener">LinkedIn</a>
+    <button class="lang" id="lang" type="button" aria-label="Switch to English">EN</button>
+  </div>
+</aside>
+
+<main>
+  <p class="lead" data-t="hero.lead">Hace más de diez años que trabajo en la industria IT. Pasé siete en Mercado Libre y hoy trabajo por mi cuenta: hago sitios, aplicaciones, automatizaciones y agentes de IA.</p>
+
+  <section id="experiencia" aria-labelledby="k-exp">
+    <div class="kicker"><span>01</span><h2 id="k-exp" data-t="nav.exp">Experiencia</h2></div>
+    <div class="job-head">
+      <h3>Mercado Libre</h3>
+      <span class="date">2018 – 2025</span>
+    </div>
+    <p class="roles">Junior Developer · Software Engineer · Senior Backend Engineer · Project Leader</p>
+    <ul class="dash">
+      <li data-t="exp.b1">Coordiné un squad de nueve personas, con reuniones con stakeholders y clientes internos, y trabajo conjunto con producto, diseño, arquitectura, seguridad y el core de Mercado Libre.</li>
+      <li data-t="exp.b2">Fui owner del core de KITs y de Seller University.</li>
+      <li data-t="exp.b3">Lideré la construcción de un motor de debugging para analizar operaciones de producción sin frenarlas: el backlog de incidentes bajó un 70% y el tiempo de encontrar la causa pasó de unas dos horas a media hora.</li>
+      <li data-t="exp.b4">Automaticé flujos con IA y herramientas como n8n: 18 o 20 horas por semana recuperadas.</li>
+    </ul>
+    <div class="rows">
+      <div class="row"><span class="org">EXO CORP</span><span class="what" data-t="exp.j1">Desarrollador de software (Node.js, Python, Docker).</span><span class="date">2017 – 2018</span></div>
+      <div class="row"><span class="org">Fundación Conocimiento Abierto</span><span class="what" data-t="exp.j2">Web developer.</span><span class="date">2016 – 2017</span></div>
+      <div class="row"><span class="org">Administradora de Monederos Electrónicos</span><span class="what" data-t="exp.j3">Desarrollador / técnico.</span><span class="date">2015 – 2016</span></div>
+    </div>
+  </section>
+
+  <section id="proyectos" aria-labelledby="k-proj">
+    <div class="kicker"><span>02</span><h2 id="k-proj" data-t="nav.proj">Proyectos</h2></div>
+
+    <div class="prow">
+      <div><h3>Ayni</h3></div>
+      <p data-t="p1">App de finanzas “de a dos” para una pareja. Java, Postgres, PWA, en infra propia.</p>
+      <a class="out" href="https://ayni.tinku.ar" rel="noopener">ayni.tinku.ar</a>
+    </div>
+
+    <div class="prow">
+      <div><h3>Taller de Libros</h3></div>
+      <p data-t="p2">Armás un libro listo para imprenta desde imágenes: PDF, tapa y guía de armado. Todo en el navegador, sin cuentas y sin subir fotos.</p>
+      <a class="out" href="https://taller-de-libros.tinku.ar" rel="noopener">taller-de-libros.tinku.ar</a>
+    </div>
+
+    <div class="prow">
+      <div><h3>Correla Voz</h3></div>
+      <p data-t="p3">Sitio de la murga comunitaria de Tandil: eventos, ensayos, fotos e historia.</p>
+      <a class="out" href="https://www.murgacorrelavoz.com.ar/" rel="noopener">murgacorrelavoz.com.ar</a>
+    </div>
+
+    <div class="prow">
+      <div><h3>Uber Helper Agent</h3><span class="tag" data-t="p4tag">en construcción</span></div>
+      <p data-t="p4">Agente de Telegram que responde cuánto ganaste por sesión y por hora, con datos de tus propios viajes.</p>
+      <span class="date">Telegram</span>
+    </div>
+  </section>
+
+  <section id="sobre-mi" aria-labelledby="k-about" class="about">
+    <div class="kicker"><span>03</span><h2 id="k-about" data-t="nav.about">Sobre mí</h2></div>
+    <p data-t="about.p1">Soy Emanuel, de Tandil. Empecé a trabajar de desarrollador en 2015 y no paré: una fundación, varias empresas de producto y siete años en Mercado Libre. Hoy trabajo por mi cuenta.</p>
+    <p data-t="about.p2">Uso Java, Spring Boot, Postgres, Docker y n8n, y las cosas que hago yo también las publico yo: tengo una VM propia con Cloudflare. También construyo mis proyectos personales.</p>
+  </section>
+
+  <section id="contacto" aria-labelledby="k-contact" class="contact">
+    <div class="kicker"><span>04</span><h2 id="k-contact" data-t="nav.contact">Contacto</h2></div>
+    <p class="big" data-t="contact.lead">¿Tenés un problema que resolver?</p>
+    <p><a class="mail" href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a></p>
+  </section>
+
+  <footer>
+    <span>Emanuel Arias — Tandil, Argentina</span>
+    <span>2026</span>
+  </footer>
+</main>
+
+<script>
+(function(){
+  var EN = {
+    "hero.role":"Software developer",
+    "hero.loc":"Tandil, Argentina",
+    "nav.exp":"Experience",
+    "nav.proj":"Projects",
+    "nav.about":"About",
+    "nav.contact":"Contact",
+    "hero.lead":"I've been working in IT for over ten years. Seven of those were at Mercado Libre; today I work for myself, building websites, applications, automations and AI agents.",
+    "exp.b1":"Led a squad of nine people, running meetings with stakeholders and internal clients and working alongside product, design, architecture, security and Mercado Libre's core teams.",
+    "exp.b2":"Owned the core of KITs and Seller University.",
+    "exp.b3":"Led the build of a debugging engine to analyze production operations without slowing them down: incident backlog dropped 70% and time-to-root-cause went from about two hours to half an hour.",
+    "exp.b4":"Automated workflows with AI and tools like n8n: 18–20 hours a week saved.",
+    "exp.j1":"Software developer (Node.js, Python, Docker).",
+    "exp.j2":"Web developer.",
+    "exp.j3":"Developer / technician.",
+    "p1":"A finance app “for two” — a couple's ledger. Java, Postgres, PWA, self-hosted.",
+    "p2":"Build a print-ready book from images: PDF, cover and binding guide. Runs entirely in the browser, no accounts, no uploads.",
+    "p3":"Website for a community murga from Tandil: events, rehearsals, photos and history.",
+    "p4tag":"in progress",
+    "p4":"A Telegram agent that answers how much you made per session and per hour from your own driving data.",
+    "about.p1":"I'm Emanuel, from Tandil, Argentina. I started working as a developer in 2015 and haven't stopped since: a foundation, a few product companies, and seven years at Mercado Libre. Today I work for myself.",
+    "about.p2":"I work with Java, Spring Boot, Postgres, Docker and n8n, and I also deploy what I build: I run my own VM with Cloudflare. I build my own projects too.",
+    "contact.lead":"Got a problem to solve?"
+  };
+  var es = {};
+  document.querySelectorAll('[data-t]').forEach(function(el){ es[el.dataset.t] = el.innerHTML; });
+  var lang = 'es';
+  var btn = document.getElementById('lang');
+  btn.addEventListener('click', function(){
+    lang = lang === 'es' ? 'en' : 'es';
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-t]').forEach(function(el){
+      var k = el.dataset.t;
+      el.innerHTML = lang === 'en' ? EN[k] : es[k];
+    });
+    btn.textContent = lang === 'es' ? 'EN' : 'ES';
+    btn.setAttribute('aria-label', lang === 'es' ? 'Switch to English' : 'Cambiar a español');
+  });
+})();
+</script>
+</body>
+</html>

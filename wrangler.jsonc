@@ -1,0 +1,11 @@
+{
+  // Static-assets Worker for Cloudflare Workers Builds (Git-connected).
+  // Build: npm run build  ·  Deploy (main): npx wrangler deploy
+  // Preview command (if configured for other branches): npx wrangler preview
+  "name": "tinku-web",
+  "compatibility_date": "2026-12-29",
+  "assets": {
+    "directory": "./dist"
+  },
+  "previews": {}
+}

@@ -7,7 +7,7 @@ Sitio personal y portfolio de **Emanuel Arias**, desarrollador de software. Siti
 - [Astro](https://astro.build) (salida estática)
 - [Tailwind CSS v4](https://tailwindcss.com) vía `@tailwindcss/vite` (CSS-first)
 - Node.js 24
-- Hosting: Cloudflare Pages (`main` → `dist/`), dominio `https://emanuel.tinku.ar`
+- Hosting: Cloudflare Workers Builds (`main` → `dist/` vía `wrangler.jsonc`), dominio `https://emanuel.tinku.ar`
 
 ## Comandos
 

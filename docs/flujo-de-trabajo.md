@@ -74,12 +74,14 @@ npm run build    # astro build → dist/
 
 Si el build falla, el PR queda en rojo. El lockfile (`package-lock.json`) se commitea: el CI usa `npm ci`.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers Builds)
 
-- **Cloudflare Pages** conectado por Git al repo: production branch `main`, build command `npm run build`, output `dist/`.
+- **Cloudflare Workers Builds** conectado por Git al repo: build command `npm run build`, deploy command `npx wrangler deploy`.
+- `wrangler.jsonc` define el Worker estático `tinku-web` con assets en `./dist`; viaja en el repo y es la fuente de verdad del deploy.
 - Cada push a `main` (release) publica en producción en `https://emanuel.tinku.ar`.
-- Las demás ramas y PRs pueden generar previews de Cloudflare Pages; `develop` es la cabeza del PR `develop → main`.
-- No hay secretos en el repo: la configuración de Cloudflare vive en el dashboard.
+- Las demás ramas pueden generar previews si el proyecto lo permite; `develop` es la cabeza del PR `develop → main`.
+- No hay secretos en el repo: la configuración de cuenta y del proyecto vive en el dashboard.
+- Chequeo local del deploy sin publicar: `npx wrangler deploy --dry-run`.
 
 ## Features y documentación (ODD)
 

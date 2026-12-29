@@ -36,7 +36,7 @@ node scripts/release-tag.mjs --dry-run   # próximo tag sin crear nada
 
 ## Ramas, releases y merges
 
-- `develop` es la rama por defecto e integración; `main` es producción (**única rama que deploya**: Cloudflare Pages, production branch `main`, build output `dist/`, dominio `emanuel.tinku.ar`).
+- `develop` es la rama por defecto e integración; `main` es producción (**única rama que deploya**: Cloudflare Workers Builds, Worker estático `tinku-web` con `wrangler.jsonc` → assets `./dist`, dominio `emanuel.tinku.ar`).
 - **Todo cambio va por PR**: features, docs, CI, hotfixes, releases y back-merges entran por PR con merge commit. No se pushea directo a `main` ni a `develop` (ambas protegidas: PR obligatorio, incluido administradores; sin force-push ni borrado).
 - Features y tareas: rama corta (`feature/<nombre>`, `chore/<nombre>`, `docs/<nombre>`, `fix/<nombre>`) desde `develop` → PR a `develop` → merge commit. **Solo merge commit**: squash y rebase están deshabilitados en el repo.
 - Release: PR `develop` → `main` con merge commit (obligatorio PR en `main`; 0 aprobaciones). El push a `main` dispara `Release`: `scripts/release-tag.mjs` calcula `vX.Y.Z` desde los commits convencionales desde el último tag y publica el GitHub Release con notas generadas.
@@ -48,4 +48,4 @@ node scripts/release-tag.mjs --dry-run   # próximo tag sin crear nada
 
 ## Publicación
 
-Cloudflare Pages conectado por Git al repo: production branch `main`, build `npm run build`, output `dist/`, dominio `https://emanuel.tinku.ar`. Cada push a `main` (release) deploya; `develop` y las ramas de PR pueden generar previews.
+Cloudflare Workers Builds (Git-connected) con `wrangler.jsonc` en el repo: Worker estático `tinku-web`, assets `./dist`, build `npm run build`, deploy `npx wrangler deploy`, producción desde `main`, dominio `https://emanuel.tinku.ar`. Chequeo local del deploy sin publicar: `npx wrangler deploy --dry-run`. Cada push a `main` (release) deploya; las demás ramas pueden generar previews si el proyecto lo permite. No hay secretos en el repo.

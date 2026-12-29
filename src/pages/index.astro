@@ -1,22 +1,209 @@
 ---
 import '../styles/global.css';
+import translations from '../data/translations.json';
+
+const t = translations.es;
 
 const title = 'Emanuel Arias — Desarrollador de software';
 const description =
-  'Sitio personal y portfolio de Emanuel Arias, desarrollador de software.';
+  'Sitio personal de Emanuel Arias, desarrollador de software: más de diez años de experiencia, sitios, aplicaciones, automatizaciones y agentes de IA.';
+const canonical = 'https://emanuel.tinku.ar/';
+const ogImage = 'https://emanuel.tinku.ar/og.png';
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0d0e10" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:locale" content="es_AR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          if (stored === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
-    <main>
-      <h1>Emanuel Arias</h1>
-    </main>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="#top">Emanuel Arias</a>
+        <nav class="links" aria-label="Secciones">
+          <a href="#experiencia" data-t="nav.exp">{t['nav.exp']}</a>
+          <a href="#proyectos" data-t="nav.proj">{t['nav.proj']}</a>
+          <a href="#sobre-mi" data-t="nav.about">{t['nav.about']}</a>
+          <a href="#contacto" data-t="nav.contact">{t['nav.contact']}</a>
+          <button class="pill" id="theme" type="button" aria-label="Cambiar al tema claro">Papel</button>
+          <button class="pill" id="lang" type="button" aria-label="Switch to English">EN</button>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section class="hero" aria-label="Presentación">
+          <p class="role" data-t="hero.role">{t['hero.role']}</p>
+          <h1>Emanuel Arias</h1>
+          <p class="lead" data-t="hero.lead">{t['hero.lead']}</p>
+          <div class="here">
+            <span data-t="hero.loc">{t['hero.loc']}</span>
+            <a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a>
+            <a href="https://github.com/manuarias" rel="noopener">GitHub</a>
+            <a href="https://www.linkedin.com/in/ariasemanuel" rel="noopener">LinkedIn</a>
+          </div>
+        </section>
+
+        <section class="sec" id="experiencia" aria-labelledby="h-exp">
+          <div class="sec-head"><h2 id="h-exp" data-t="sec.exp">{t['sec.exp']}</h2></div>
+          <div>
+            <div class="entry-head">
+              <h3>Mercado Libre</h3>
+              <span class="dates">2018 – 2025</span>
+            </div>
+            <p class="roles">Junior Developer · Software Engineer · Senior Backend Engineer · Project Leader</p>
+            <ul class="dash">
+              <li data-t="exp.b1">{t['exp.b1']}</li>
+              <li data-t="exp.b2">{t['exp.b2']}</li>
+              <li data-t="exp.b3">{t['exp.b3']}</li>
+              <li data-t="exp.b4">{t['exp.b4']}</li>
+            </ul>
+            <div class="rows">
+              <div class="row"><span class="org">EXO CORP</span><span class="what" data-t="exp.j1">{t['exp.j1']}</span><span class="dates">2017 – 2018</span></div>
+              <div class="row"><span class="org">Fundación Conocimiento Abierto</span><span class="what" data-t="exp.j2">{t['exp.j2']}</span><span class="dates">2016 – 2017</span></div>
+              <div class="row"><span class="org">Administradora de Monederos Electrónicos</span><span class="what" data-t="exp.j3">{t['exp.j3']}</span><span class="dates">2015 – 2016</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sec" id="proyectos" aria-labelledby="h-proj">
+          <div class="sec-head"><h2 id="h-proj" data-t="sec.proj">{t['sec.proj']}</h2></div>
+          <div>
+            <article class="proj">
+              <h3>Ayni</h3>
+              <a class="out" href="https://ayni.tinku.ar" rel="noopener">ayni.tinku.ar</a>
+              <p data-t="p1">{t['p1']}</p>
+            </article>
+            <article class="proj">
+              <h3>Taller de Libros</h3>
+              <a class="out" href="https://taller-de-libros.tinku.ar" rel="noopener">taller-de-libros.tinku.ar</a>
+              <p data-t="p2">{t['p2']}</p>
+            </article>
+            <article class="proj">
+              <h3>Correla Voz</h3>
+              <a class="out" href="https://www.murgacorrelavoz.com.ar/" rel="noopener">murgacorrelavoz.com.ar</a>
+              <p data-t="p3">{t['p3']}</p>
+            </article>
+            <article class="proj">
+              <h3>Uber Helper Agent <span class="tag" data-t="p4tag">{t['p4tag']}</span></h3>
+              <p data-t="p4">{t['p4']}</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="sec about" id="sobre-mi" aria-labelledby="h-about">
+          <div class="sec-head"><h2 id="h-about" data-t="sec.about">{t['sec.about']}</h2></div>
+          <div>
+            <p data-t="about.p1">{t['about.p1']}</p>
+            <p data-t="about.p2">{t['about.p2']}</p>
+          </div>
+        </section>
+
+        <section class="sec contact" id="contacto" aria-labelledby="h-contact">
+          <div class="sec-head"><h2 id="h-contact" data-t="sec.contact">{t['sec.contact']}</h2></div>
+          <div>
+            <p class="big" data-t="contact.lead">{t['contact.lead']}</p>
+            <a class="mail" href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a>
+          </div>
+        </section>
+
+        <footer>
+          <span>Emanuel Arias — Tandil, Argentina</span>
+          <span>2026</span>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      import dictionary from '../data/translations.json';
+
+      const ES = dictionary.es;
+      const EN = dictionary.en;
+      const STORAGE_THEME = 'theme';
+      const STORAGE_LANG = 'lang';
+
+      const langBtn = document.getElementById('lang');
+      const themeBtn = document.getElementById('theme');
+
+      let lang: 'es' | 'en' = 'es';
+      let theme: 'dark' | 'light' =
+        document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', theme);
+        if (themeBtn) {
+          themeBtn.textContent = theme === 'dark' ? 'Papel' : 'Noche';
+          themeBtn.setAttribute(
+            'aria-label',
+            theme === 'dark' ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro',
+          );
+        }
+      }
+
+      function applyLang(next: 'es' | 'en') {
+        lang = next;
+        document.documentElement.lang = lang;
+        const dict = lang === 'en' ? EN : ES;
+        document.querySelectorAll<HTMLElement>('[data-t]').forEach((el) => {
+          const key = el.dataset.t;
+          if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
+            el.textContent = (dict as Record<string, string>)[key];
+          }
+        });
+        if (langBtn) {
+          langBtn.textContent = lang === 'es' ? 'EN' : 'ES';
+          langBtn.setAttribute(
+            'aria-label',
+            lang === 'es' ? 'Switch to English' : 'Cambiar a español',
+          );
+        }
+      }
+
+      try {
+        if (localStorage.getItem(STORAGE_THEME) === 'light') theme = 'light';
+        applyTheme();
+        if (localStorage.getItem(STORAGE_LANG) === 'en') applyLang('en');
+      } catch (e) {
+        applyTheme();
+      }
+
+      themeBtn?.addEventListener('click', () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        try {
+          localStorage.setItem(STORAGE_THEME, theme);
+        } catch (e) {}
+      });
+
+      langBtn?.addEventListener('click', () => {
+        const next: 'es' | 'en' = lang === 'es' ? 'en' : 'es';
+        applyLang(next);
+        try {
+          localStorage.setItem(STORAGE_LANG, next);
+        } catch (e) {}
+      });
+    </script>
   </body>
 </html>

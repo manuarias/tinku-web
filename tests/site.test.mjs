@@ -560,6 +560,66 @@ test('both dictionaries stay in parity and every translation is rendered', () =>
   }
 });
 
+test('header keeps toggles outside nav as a sibling of brand and links', () => {
+  for (const [name, page] of PAGES) {
+    const header = page.match(/<header class="top">([\s\S]*?)<\/header>/)?.[1] ?? '';
+    assert.ok(header, `${name}: header.top is missing`);
+
+    const brandIdx = header.indexOf('<a class="brand"');
+    const navIdx = header.indexOf('<nav class="links"');
+    const togglesIdx = header.indexOf('<div class="toggles">');
+    assert.ok(brandIdx >= 0, `${name}: a.brand is missing from header`);
+    assert.ok(navIdx > brandIdx, `${name}: nav.links must come after a.brand`);
+    assert.ok(togglesIdx > navIdx, `${name}: div.toggles must come after nav.links`);
+
+    const navClose = header.indexOf('</nav>');
+    assert.ok(navClose > navIdx, `${name}: nav.links is not closed`);
+    assert.ok(togglesIdx > navClose, `${name}: div.toggles must be a sibling of nav, not inside it`);
+
+    const navBlock = header.slice(navIdx, navClose);
+    assert.match(navBlock, /\baria-label="Secciones"/, `${name}: nav.links keeps its aria-label`);
+    assert.equal(
+      [...navBlock.matchAll(/<a\b/g)].length,
+      4,
+      `${name}: nav.links must contain only the 4 section anchors`,
+    );
+    assert.doesNotMatch(navBlock, /class="pill"/, `${name}: pills must not live inside nav.links`);
+    assert.doesNotMatch(navBlock, /class="toggles"/, `${name}: toggles must not live inside nav.links`);
+
+    const togglesBlock = header.match(/<div class="toggles">[\s\S]*?<\/div>/)?.[0] ?? '';
+    assert.ok(togglesBlock, `${name}: div.toggles is missing`);
+    assert.match(togglesBlock, /<button\b[^>]*\bid="theme"/, `${name}: #theme button must live in .toggles`);
+    assert.equal(
+      [...togglesBlock.matchAll(/class="pill"/g)].length,
+      2,
+      `${name}: .toggles must hold the theme button and the language pill`,
+    );
+  }
+});
+
+test('sticky header rules live at base, not only in the desktop media query', () => {
+  const baseHeader = sourceCss.match(/(?:^|\n)header\.top\{([^}]*)\}/)?.[1] ?? '';
+  assert.ok(baseHeader, 'base header.top rule is missing');
+  assert.match(baseHeader, /position:\s*sticky/, 'header.top must be sticky at every width');
+  assert.match(baseHeader, /top:\s*0/);
+  assert.match(baseHeader, /z-index:\s*20/);
+  assert.match(baseHeader, /background:\s*color-mix\(in srgb,var\(--bg\) 92%,transparent\)/);
+  assert.match(baseHeader, /backdrop-filter:\s*blur\(12px\)/);
+  assert.match(
+    baseHeader,
+    /border-bottom:\s*1px solid color-mix\(in srgb,var\(--rule\) 70%,transparent\)/,
+  );
+
+  const desktopMedia = sourceCss.match(/@media \(min-width:821px\)\{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.doesNotMatch(
+    desktopMedia,
+    /header\.top\{[^}]*position:\s*sticky/,
+    'sticky must not be declared only for desktop',
+  );
+  assert.match(sourceCss, /:root\{[^}]*--header-offset:\s*\d+px/, 'header offset variable is missing');
+  assert.match(sourceCss, /section\[id\]\{scroll-margin-top:var\(--header-offset\)\}/);
+});
+
 test('skip link is the first focusable element and targets main', () => {
   const bodyStart = html.match(/<body\b[^>]*>\s*([\s\S]*)/)?.[1] ?? '';
   assert.match(bodyStart, /^<a\b[^>]*\bclass="skip"[^>]*>/, 'skip link must be the first element in body');

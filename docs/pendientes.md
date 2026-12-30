@@ -62,8 +62,8 @@ Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni,
 
 ## Cabeceras y cache (`_headers`)
 
-- [ ] Cabeceras de seguridad con `_headers` (CSP con hash del script inline del tema).
-- [ ] Cache inmutable para `/_astro/*`.
+- [x] Cabeceras de seguridad con `_headers` (`public/_headers`): CSP estricta con hashes de scripts inline (JSON-LD y tema) y del `<style>` inline del 404, más `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` y `Strict-Transport-Security`.
+- [x] Cache inmutable para `/_astro/*` (`public, max-age=31536000, immutable`) y cache de una semana para `/og.png`, `/favicon.ico`, `/favicon.svg` y `/apple-touch-icon.png`.
 
 ## Accesibilidad
 

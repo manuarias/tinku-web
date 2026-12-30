@@ -42,7 +42,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:24p
 nav.links{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
 nav.links a{text-decoration:none;color:var(--muted)}
 nav.links a:hover{color:var(--ink);text-decoration:underline}
-/* Papel y EN viajan juntos: nunca se separan en dos líneas. */
+/* Tema y link de idioma viajan juntos: nunca se separan en dos líneas. */
 .toggles{display:flex;align-items:center;gap:22px;flex-wrap:nowrap}
 .pill{all:unset;cursor:pointer;font-family:var(--sans);font-size:11px;letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--rule);padding:4px 10px;border-radius:999px;color:var(--muted)}
 .pill:hover{color:var(--ink);border-color:var(--muted)}

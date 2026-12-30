@@ -4,12 +4,16 @@ Guía corta para agentes que trabajen en este repo. Es el sitio personal y portf
 
 ## Estructura
 
-- `src/pages/index.astro` — la página principal. `src/styles/global.css` — Tailwind v4 CSS-first (`@import "tailwindcss";`) y los tokens de la paleta (Noche/Papel).
-- `src/` — todo lo que se publica; el build sale a `dist/`.
+- `src/components/SitePage.astro` — la página compartida: recibe `lang` (`es`/`en`) y arma el documento completo (head, JSON-LD, `hreflang`, cuerpo) con los textos de `src/data/translations.json`.
+- `src/pages/index.astro` — la página en español (`/`, `lang="es"`). `src/pages/en/index.astro` — la página en inglés (`/en/`, `lang="en"`). `src/pages/404.astro` — la 404 propia.
+- `src/data/translations.json` — todos los textos visibles y las metas (`meta.title`, `meta.description`) en `es` y `en`; los dos diccionarios se mantienen en paridad.
+- `src/styles/global.css` — Tailwind v4 CSS-first (`@import "tailwindcss";`) y los tokens de la paleta (Noche/Papel).
+- `src/` — todo lo que se publica; el build sale a `dist/` (`/`, `/en/` y `404.html`).
+- Rutas bilingües: `/` (ES) y `/en/` (EN) son páginas estáticas separadas, con `canonical` y `hreflang` (`es`/`en`/`x-default`) propios; el switch de idioma es un link real, no un toggle por JS.
 - `design/` — artboards y definición de diseño (no se publica). El artboard elegido es `design/portfolio-emanuel/04-noche-papel.html`: ahí vive el **copy final**.
 - `scripts/release-tag.mjs` — calcula/crea el próximo tag semver desde los Conventional Commits.
 - `docs/flujo-de-trabajo.md` — ramas, commits y versiones, flujo de release, back-merge, hotfix, CI y deploy.
-- `docs/pendientes.md` — ideas y pendientes del sitio (analytics sin decidir, CV PDF, `/en/`, videos, `_headers`, accesibilidad).
+- `docs/pendientes.md` — ideas y pendientes del sitio (analytics sin decidir, CV PDF, videos, `_headers`, accesibilidad).
 - `docs/ODD` — documentos de tarea (Specs/Tasks/Log) cuando aplique.
 - `.github/workflows/` — `ci.yml` (install + build en push/PR), `release.yml` (tag + GitHub Release en push a `main`), `back-merge.yml` (sincroniza `develop` desde `main`).
 - `astro.config.mjs` — `site: 'https://emanuel.tinku.ar'` y el plugin `tailwindcss()` de `@tailwindcss/vite`. `tsconfig.json` extiende `astro/tsconfigs/strict`.
@@ -28,10 +32,10 @@ node scripts/release-tag.mjs --dry-run   # próximo tag sin crear nada
 
 - **Web estática, sin terceros.** Salida estática de Astro (`dist/`), sin backend, sin analytics, sin CDNs ni fuentes/scripts de terceros. Todo recurso es propio y del mismo origen.
 - **Tailwind v4 CSS-first.** Los estilos se escriben en `src/styles/global.css` (`@import "tailwindcss";` y `@theme` para tokens); no agregar `tailwind.config.js` ni PostCSS salvo necesidad real.
-- **Idioma.** Español primero; la interfaz se muestra en ES con toggle ES/EN, así que todo texto visible debe ser traducible (sin literales duplicados que se desincronicen). `<html lang="es">` como base.
+- **Idioma.** Español primero (`/` con `<html lang="es">`) e inglés en `/en/` (`<html lang="en">`); cada texto visible sale de `src/data/translations.json` (claves en paridad `es`/`en`), sin literales duplicados que se desincronicen.
 - **Temas.** Oscuro **Noche** por defecto, claro **Papel** como alternativa; los tokens de ambos temas viven en `src/styles/global.css`.
 - **Copy real.** El texto visible sale del artboard elegido (`design/portfolio-emanuel/04-noche-papel.html`). No inventar datos, cifras, fechas, clientes ni enlaces: si falta contenido, se pregunta.
-- **Accesibilidad y SEO básicos.** `lang`, `title` y `meta description` en español; contraste y foco visibles en ambos temas; HTML semántico.
+- **Accesibilidad y SEO básicos.** `lang`, `title`, `meta description`, `canonical`, `hreflang` y JSON-LD por idioma; contraste y foco visibles en ambos temas; HTML semántico.
 - **Dependencias mínimas.** Astro, `tailwindcss` y `@tailwindcss/vite`; cualquier dependencia nueva se justifica.
 - **Idioma de los artefactos.** Docs, notas ODD y comentarios en español; commits con Conventional Commits en inglés, imperativo (`feat:`, `fix:`, `docs:`…).
 

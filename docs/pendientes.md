@@ -44,7 +44,7 @@ Próximo paso: decidir en una charla aparte y después implementar **en todas la
 
 ## Inglés con URL propia
 
-- [ ] `/en/` indexable con `hreflang` (hoy el inglés se resuelve por el toggle ES/EN en la misma página). Más adelante.
+- [x] `/en/` indexable con `hreflang`: página estática propia (`src/pages/en/index.astro` sobre `src/components/SitePage.astro`), alternates `es`/`en`/`x-default` en el `<head>` de ambas páginas y en `sitemap.xml`, `og:locale` por idioma y switch de idioma como link real (`href="/en/"` / `href="/"`) en lugar del toggle por JS. El script de la página ya no cambia textos ni guarda `localStorage('lang')`.
 
 ## Videos explicativos de apps
 

@@ -69,10 +69,26 @@
   .here a:hover{border-color:var(--accent)}
 
   /* Zorro guardián: malla low-poly facetada, render 2D en canvas (facetas planas con luz) */
-  .fox-btn{all:unset;position:relative;display:block;width:clamp(220px,24vw,300px);cursor:grab;border-radius:22px;-webkit-tap-highlight-color:transparent;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+  .fox-btn{all:unset;position:relative;display:block;width:clamp(230px,25vw,310px);cursor:grab;border-radius:22px;-webkit-tap-highlight-color:transparent;touch-action:pan-y;-webkit-user-select:none;user-select:none}
   .fox-btn:active{cursor:grabbing}
   .fox-btn:focus-visible{outline:2px solid var(--accent);outline-offset:6px}
-  .fox-canvas{display:block;width:100%;height:auto;aspect-ratio:340/400}
+  .fox-svg{display:block;width:100%;height:auto;transform-origin:50% 86%;will-change:transform}
+  .fox-svg polygon,.mini-svg polygon{stroke-width:.9;stroke-linejoin:round}
+  .o1{fill:#ffa64d;stroke:#ffa64d}
+  .o2{fill:#f7933a;stroke:#f7933a}
+  .o3{fill:#ec7f26;stroke:#ec7f26}
+  .o4{fill:#d66a1e;stroke:#d66a1e}
+  .o5{fill:#bf571b;stroke:#bf571b}
+  .w1{fill:#fcf7ee;stroke:#fcf7ee}
+  .w2{fill:#f4e9d9;stroke:#f4e9d9}
+  .w3{fill:#e7d8c3;stroke:#e7d8c3}
+  .w4{fill:#d6c4ae;stroke:#d6c4ae}
+  .b1{fill:#b06c44;stroke:#b06c44}
+  .b2{fill:#9a5a37;stroke:#9a5a37}
+  .b3{fill:#7d462a;stroke:#7d462a}
+  .b4{fill:#62341f;stroke:#62341f}
+  .d1{fill:#4b2b19;stroke:#4b2b19}
+  .smileEye{fill:none;stroke:#4b2b19;stroke-width:4.5;stroke-linecap:round}
 
   section[id]{scroll-margin-top:24px}
   .sec{display:grid;grid-template-columns:190px 1fr;gap:36px;padding:52px 0 60px;border-bottom:1px solid var(--rule)}
@@ -117,7 +133,7 @@
   .paseo-track{position:relative;height:62px;border-top:1px solid var(--rule);--mini-travel:min(962px,calc(100vw - 82px))}
   .mini-fox{all:unset;position:absolute;left:0;bottom:2px;width:38px;height:44px;cursor:pointer;border-radius:10px;animation:miniWalk 17s linear infinite alternate;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .mini-fox:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-  .mini-canvas{display:block;width:100%;height:100%}
+  .mini-svg{display:block;width:100%;height:100%}
   .mini-hop{display:block;width:100%;height:100%;animation:miniBob 1.1s ease-in-out infinite alternate}
   .mini-fox.salta .mini-hop{animation:miniHop .5s cubic-bezier(.3,.7,.4,1)}
   .dice{position:absolute;left:50%;bottom:100%;transform:translate(-50%,4px);opacity:0;transition:opacity .15s,transform .15s;background:var(--surface);border:1px solid var(--rule);border-radius:999px;padding:2px 8px;font-family:var(--sans);font-size:10px;letter-spacing:.04em;color:var(--ink);white-space:nowrap;pointer-events:none}
@@ -189,8 +205,206 @@
             <a href="https://www.linkedin.com/in/ariasemanuel" rel="noopener">LinkedIn</a>
           </div>
         </div>
-        <button class="fox-btn" id="foxBtn" type="button" aria-label="Zorro colorado facetado en 3D: arrastralo o usá las flechas para girarlo; hacé clic o presioná Enter para que salte" data-ta="aria.fox">
-          <canvas class="fox-canvas" id="foxCanvas" width="340" height="400" aria-hidden="true">Zorro colorado facetado en 3D</canvas>
+        <button class="fox-btn" id="foxBtn" type="button" aria-label="Zorro colorado de papel: arrastralo o usá las flechas para inclinarlo; hacé clic o presioná Enter para que salte" data-ta="aria.fox">
+<svg class="fox-svg" id="foxSvg" viewBox="0 0 520 640" aria-hidden="true" focusable="false">
+            <ellipse id="foxShadow" cx="268" cy="624" rx="200" ry="14" fill="var(--fox-shadow)"/>
+            <g id="foxRoot">
+              <!-- ===== de pie ===== -->
+              <g id="standGroup" style="opacity:0">
+                <polygon class="o3" points="128,398 138,360 168,344 230,340 300,348 356,360 392,388 404,424 398,462 370,484 320,482 262,476 200,472 156,468 134,440"/>
+                <polygon class="o2" points="138,360 168,344 214,348 196,392 154,398 128,400"/>
+                <polygon class="o1" points="168,344 230,340 250,370 214,388 196,392"/>
+                <polygon class="o2" points="230,340 300,348 300,392 250,370"/>
+                <polygon class="o3" points="300,348 356,360 392,388 368,410 318,398 300,392"/>
+                <polygon class="o4" points="356,360 392,388 404,424 398,462 364,448 368,410"/>
+                <polygon class="o2" points="196,392 250,370 300,392 318,398 310,440 262,446 210,438"/>
+                <polygon class="o1" points="250,370 300,392 292,420 262,410 246,388"/>
+                <polygon class="o4" points="154,398 196,392 210,438 176,452 150,430"/>
+                <polygon class="o3" points="210,438 262,446 270,476 220,470"/>
+                <polygon class="o4" points="262,446 310,440 344,462 320,482 270,476"/>
+                <polygon class="o2" points="310,440 318,398 368,410 364,448 344,462"/>
+                <polygon class="w2" points="128,398 154,398 150,430 176,452 156,468 134,440"/>
+                <polygon class="w1" points="154,398 196,392 210,438 176,452 150,430"/>
+                <polygon class="w3" points="136,438 156,468 200,472 220,470 210,438 176,452"/>
+                <polygon class="o4" points="352,452 398,452 400,556 356,558"/>
+                <polygon class="b3" points="356,554 400,552 402,604 360,608"/>
+                <polygon class="b2" points="352,602 406,598 408,620 360,624 350,614"/>
+                <polygon class="b4" points="350,614 408,612 408,622 360,626"/>
+                <polygon class="o3" points="306,450 352,448 354,556 310,560"/>
+                <polygon class="o2" points="306,450 326,448 330,500 310,506"/>
+                <polygon class="b2" points="310,556 354,552 356,606 314,610"/>
+                <polygon class="b3" points="334,554 354,552 356,606 336,608"/>
+                <polygon class="b2" points="304,604 360,600 362,622 314,626 300,616"/>
+                <polygon class="b4" points="300,616 362,616 362,624 314,626"/>
+              </g>
+
+              <!-- ===== sentado: cuerpo, peto y garra trasera ===== -->
+              <g id="bodySit">
+                <polygon class="o3" points="92,332 78,348 66,376 70,416 94,462 118,510 90,470 62,472 40,470 36,420 56,380 72,350"/>
+                <polygon class="o2" points="78,348 66,376 40,420 40,470 62,470 72,420"/>
+                <polygon class="o4" points="40,420 62,470 40,470 36,440"/>
+                <polygon class="o3" points="226,332 256,346 282,374 302,410 322,448 342,486 356,528 360,566 350,596 326,612 292,618 262,606 238,596 222,574 206,536 202,496 208,456 216,412 222,368"/>
+                <polygon class="o2" points="228,332 256,346 282,374 268,390 238,372 226,360"/>
+                <polygon class="o1" points="238,372 268,390 292,412 266,414 240,398"/>
+                <polygon class="o3" points="268,390 282,374 302,410 310,448 288,456 266,424"/>
+                <polygon class="o4" points="266,424 288,456 276,492 244,476 232,442"/>
+                <polygon class="o2" points="302,410 322,448 342,486 314,486 310,448"/>
+                <polygon class="o1" points="342,486 356,528 360,566 334,556 318,522 314,486"/>
+                <polygon class="o3" points="334,556 360,566 350,596 326,612 306,592 318,556"/>
+                <polygon class="o4" points="306,592 326,612 292,618 262,606 282,586"/>
+                <polygon class="o2" points="276,492 288,456 314,486 318,522 296,540 272,522"/>
+                <polygon class="o1" points="272,522 296,540 318,522 334,556 318,556 306,592 282,586 262,560"/>
+                <polygon class="o4" points="244,476 276,492 272,522 248,516 232,498"/>
+                <polygon class="o3" points="222,574 206,536 232,498 248,516 262,560 282,586 262,606 238,596"/>
+                <polygon class="b2" points="238,596 268,588 298,592 306,608 290,624 250,624 232,612"/>
+                <polygon class="b1" points="250,593 280,589 296,594 270,602"/>
+                <polygon class="b3" points="238,612 270,602 296,594 288,624 250,624"/>
+                <polygon class="w2" points="92,318 224,318 230,344 86,342"/>
+                <polygon class="w3" points="86,342 156,344 150,352 84,350"/>
+                <polygon class="w2" points="92,332 226,332 232,368 222,410 200,458 172,505 140,556 118,510 94,462 74,416 66,376 78,348"/>
+                <polygon class="w1" points="92,332 226,332 140,360"/>
+                <polygon class="w2" points="92,332 140,360 78,348"/>
+                <polygon class="w1" points="226,332 232,368 140,360"/>
+                <polygon class="w3" points="78,348 140,360 66,376"/>
+                <polygon class="w1" points="140,360 232,368 222,410"/>
+                <polygon class="w2" points="140,360 222,410 150,420"/>
+                <polygon class="w1" points="140,360 150,420 66,376"/>
+                <polygon class="w2" points="66,376 150,420 74,416"/>
+                <polygon class="w1" points="150,420 222,410 200,458"/>
+                <polygon class="w2" points="150,420 200,458 172,505"/>
+                <polygon class="w3" points="150,420 172,505 140,556"/>
+                <polygon class="w4" points="150,420 140,556 118,510"/>
+                <polygon class="w2" points="150,420 118,510 94,462"/>
+                <polygon class="w1" points="150,420 94,462 74,416"/>
+              </g>
+
+              <!-- ===== patas delanteras ===== -->
+              <g id="legFL">
+                <polygon class="o3" points="40,470 90,468 96,548 46,552"/>
+                <polygon class="o1" points="48,472 74,470 78,520 52,524"/>
+                <polygon class="o2" points="74,470 90,468 96,548 78,520"/>
+                <polygon class="b2" points="42,546 96,544 98,606 46,612"/>
+                <polygon class="b1" points="46,550 72,548 74,600 48,604"/>
+                <polygon class="b3" points="72,548 96,544 98,606 74,600"/>
+                <polygon class="b2" points="36,604 100,600 102,622 44,626 32,616"/>
+                <polygon class="b1" points="40,604 98,600 96,612 42,614"/>
+                <polygon class="b4" points="36,614 96,612 102,622 44,626"/>
+              </g>
+              <g id="legFR">
+                <polygon class="o3" points="148,466 206,462 210,548 152,552"/>
+                <polygon class="o1" points="154,468 182,466 184,516 160,520"/>
+                <polygon class="o2" points="182,466 206,462 210,548 184,516"/>
+                <polygon class="b2" points="150,546 208,542 212,606 154,610"/>
+                <polygon class="b1" points="154,548 180,546 182,598 158,602"/>
+                <polygon class="b3" points="180,546 208,542 212,606 182,598"/>
+                <polygon class="b2" points="146,604 214,600 216,622 154,626 140,616"/>
+                <polygon class="b1" points="150,604 212,600 210,612 152,614"/>
+                <polygon class="b4" points="146,614 210,612 216,622 154,626"/>
+              </g>
+
+              <!-- ===== cola en bola ===== -->
+              <g id="tailBall">
+                <polygon class="o3" points="426,446 474,466 500,506 504,566 468,610 426,622 388,604 356,558 352,516 386,466"/>
+                <polygon class="w1" points="426,446 474,466 454,498 420,488"/>
+                <polygon class="w2" points="426,446 420,488 386,466"/>
+                <polygon class="w1" points="386,466 420,488 410,520 372,510"/>
+                <polygon class="w2" points="352,516 386,466 372,510"/>
+                <polygon class="w1" points="420,488 454,498 458,536 418,540"/>
+                <polygon class="w2" points="372,510 410,520 418,540 380,548"/>
+                <polygon class="w3" points="352,516 372,510 380,548 364,572"/>
+                <polygon class="w2" points="380,548 418,540 410,574 378,590"/>
+                <polygon class="o2" points="474,466 500,506 458,536 454,498"/>
+                <polygon class="o1" points="500,506 504,566 458,536"/>
+                <polygon class="o3" points="504,566 468,610 448,570 458,536"/>
+                <polygon class="o4" points="468,610 426,622 410,574 448,570"/>
+                <polygon class="o3" points="426,622 388,604 378,590 410,574"/>
+                <polygon class="o2" points="388,604 356,558 364,572 378,590"/>
+                <polygon class="o4" points="356,558 352,516 364,572"/>
+              </g>
+
+              <!-- ===== cabeza ===== -->
+              <g id="head">
+                <g id="earL">
+                  <polygon class="b3" points="40,44 54,58 60,116 48,110 34,80"/>
+                  <polygon class="b2" points="54,58 68,122 64,152 48,142 60,116"/>
+                  <polygon class="o3" points="40,44 84,74 116,128 126,164 104,174 64,152 68,122 54,58"/>
+                  <polygon class="o1" points="54,58 84,74 70,112 60,116"/>
+                  <polygon class="o2" points="84,74 116,128 98,132 70,112"/>
+                  <polygon class="o4" points="98,132 126,164 104,174 64,152 68,122"/>
+                  <polygon class="o2" points="68,122 98,132 104,174 64,152"/>
+                </g>
+                <g id="earR">
+                  <polygon class="o2" points="302,40 322,74 288,60"/>
+                  <polygon class="b2" points="288,60 322,74 322,118 314,146 288,154 266,128 268,84"/>
+                  <polygon class="b3" points="302,48 318,84 316,120 304,96 292,66"/>
+                  <polygon class="b1" points="288,154 314,146 302,120 276,130"/>
+                  <polygon class="o3" points="302,40 276,58 238,92 210,122 192,146 212,150 256,148 258,146 266,128 266,82 288,60"/>
+                  <polygon class="o1" points="266,82 288,60 266,128 258,146 238,136 250,104"/>
+                  <polygon class="o2" points="250,104 266,82 268,124 258,146 238,136"/>
+                  <polygon class="o4" points="192,146 210,122 238,136 212,150"/>
+                  <polygon class="o2" points="238,92 276,58 288,60 266,82 250,104"/>
+                </g>
+                <g id="faceBase">
+                  <polygon class="o3" points="64,166 104,150 128,136 176,128 204,132 232,140 256,148 288,154 302,164 306,196 316,224 322,244 300,244 272,236 240,242 196,246 150,246 104,244 66,238 48,222 40,196 44,176 56,168"/>
+                  <polygon class="o2" points="64,166 104,150 128,136 140,170 108,182 84,196 44,176"/>
+                  <polygon class="o1" points="128,136 176,128 204,132 196,164 160,172 140,170"/>
+                  <polygon class="o2" points="204,132 232,140 256,148 288,154 302,164 296,192 262,186 226,172 196,164"/>
+                  <polygon class="o3" points="140,170 160,172 196,164 226,172 262,186 284,210 272,236 240,242 196,246 150,246 120,236 98,214 108,182"/>
+                  <polygon class="o1" points="160,172 196,164 226,172 212,196 176,200 152,190"/>
+                  <polygon class="o2" points="226,172 262,186 284,210 252,214 212,196"/>
+                  <polygon class="o4" points="44,176 84,196 108,182 98,214 66,238 48,222 40,196"/>
+                  <polygon class="o2" points="40,196 48,222 66,238 98,214 70,206"/>
+                  <polygon class="o3" points="262,186 296,192 306,196 316,224 300,244 272,236 284,210"/>
+                  <polygon class="o1" points="284,210 296,192 306,196 316,224 300,244 290,226"/>
+                  <polygon class="o4" points="98,214 120,236 150,246 104,244 66,238"/>
+                  <polygon class="o2" points="262,196 284,210 272,236 240,242 224,226"/>
+                  <polygon class="o3" points="150,246 196,246 240,242 224,226 176,234 128,232"/>
+                </g>
+                <g id="cheeks">
+                  <polygon class="w2" points="14,264 60,238 100,240 108,236 98,252 122,284 84,298 56,286"/>
+                  <polygon class="w1" points="14,264 58,238 96,240 72,260 40,270"/>
+                  <polygon class="w2" points="96,240 108,236 98,252 122,284 84,298 72,260"/>
+                  <polygon class="w3" points="72,260 84,298 56,286 40,270"/>
+                  <polygon class="w2" points="150,264 240,244 292,244 336,254 268,258 212,274 176,280"/>
+                  <polygon class="w1" points="150,264 240,244 292,244 336,254 256,250 196,258"/>
+                  <polygon class="w2" points="212,274 268,258 336,254 292,270 246,296 204,306"/>
+                  <polygon class="w1" points="268,258 336,254 292,270"/>
+                  <polygon class="w3" points="176,280 212,274 204,306 176,318 160,302"/>
+                  <polygon class="w2" points="246,296 292,270 336,254 314,278 278,296"/>
+                  <polygon class="w2" points="120,288 150,284 162,300 140,316 118,306"/>
+                  <polygon class="w3" points="140,316 162,300 176,318 150,330"/>
+                </g>
+                <g id="faceShift">
+                  <polygon class="o2" points="112,198 150,196 164,210 154,244 128,250 108,238"/>
+                  <polygon class="o4" points="150,196 164,210 154,244 150,246 136,238 140,210"/>
+                  <polygon class="o1" points="112,198 140,196 140,210 114,214"/>
+                  <g id="eyeL">
+                    <polygon class="d1" points="66,202 86,200 92,212 86,228 72,230 64,218"/>
+                    <polygon class="b4" points="68,204 84,202 80,212 68,212"/>
+                    <polygon class="w1" points="72,206 78,204 76,210"/>
+                  </g>
+                  <g id="eyeR">
+                    <polygon class="d1" points="178,198 210,198 218,214 208,232 188,236 174,218"/>
+                    <polygon class="b4" points="180,202 206,200 210,214 188,220"/>
+                    <polygon class="w1" points="190,204 198,202 196,210"/>
+                  </g>
+                  <g id="eyeHappyL" style="opacity:0"><path class="smileEye" d="M62 218 Q76 206 90 218"/></g>
+                  <g id="eyeHappyR" style="opacity:0"><path class="smileEye" d="M174 216 Q194 202 214 216"/></g>
+                  <g id="nose">
+                    <polygon class="b2" points="106,244 146,242 138,256 112,258"/>
+                    <polygon class="b4" points="112,258 138,256 132,282 114,286 100,268"/>
+                    <polygon class="b3" points="100,266 112,258 114,286"/>
+                    <polygon class="b1" points="116,246 138,244 134,252 118,254"/>
+                  </g>
+                  <path id="mouthSmile" d="M124 292 Q138 300 152 292" fill="none" stroke="#62341f" stroke-width="4" stroke-linecap="round"/>
+                  <g id="mouthOpen" style="opacity:0">
+                    <polygon class="d1" points="124,294 152,294 146,312 138,320 130,312"/>
+                    <polygon class="b1" points="133,306 143,306 141,317 136,317"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </svg>
         </button>
       </div>
     </section>
@@ -268,7 +482,35 @@
         <button class="mini-fox" id="miniFox" type="button" aria-label="Zorro mini: tocá para saludarlo" data-ta="aria.mini">
           <span class="dice" data-t="mini.hola" aria-hidden="true">¡Hola!</span>
           <span class="mini-hop">
-            <canvas class="mini-canvas" id="miniCanvas" width="120" height="140" aria-hidden="true"></canvas>
+            <svg class="mini-svg" viewBox="0 0 180 200" aria-hidden="true" focusable="false">
+              <polygon class="o3" points="62,132 124,130 138,164 122,188 58,188 44,160"/>
+              <polygon class="o2" points="106,132 124,130 138,164 118,160"/>
+              <polygon class="w2" points="72,132 108,130 98,178 84,178"/>
+              <polygon class="w1" points="72,132 92,132 88,158 78,156"/>
+              <polygon class="o3" points="54,160 72,158 72,196 52,196"/>
+              <polygon class="b2" points="52,176 72,174 72,196 52,196"/>
+              <polygon class="o3" points="94,158 112,156 114,196 94,196"/>
+              <polygon class="b3" points="94,174 114,172 114,196 94,196"/>
+              <polygon class="o3" points="140,144 164,152 174,172 166,190 142,196 124,184 126,160"/>
+              <polygon class="w1" points="140,144 164,152 156,166 138,160"/>
+              <polygon class="w2" points="126,160 140,144 138,160 146,174 132,178"/>
+              <polygon class="o2" points="164,152 174,172 166,190 156,180 156,166"/>
+              <polygon class="o4" points="166,190 142,196 124,184 146,182"/>
+              <polygon class="o2" points="46,12 70,54 36,54"/>
+              <polygon class="b2" points="52,24 68,52 46,48"/>
+              <polygon class="o2" points="110,10 146,54 100,54"/>
+              <polygon class="b2" points="118,22 140,52 108,46"/>
+              <polygon class="o3" points="34,80 54,52 92,44 126,54 148,82 140,108 112,124 64,124 40,106"/>
+              <polygon class="o1" points="60,54 92,44 118,52 106,76 72,76"/>
+              <polygon class="o2" points="118,52 148,82 132,92 106,76"/>
+              <polygon class="o2" points="40,82 60,80 70,104 46,104"/>
+              <polygon class="w1" points="16,104 44,92 66,106 40,118"/>
+              <polygon class="w1" points="150,100 166,104 142,118 116,112"/>
+              <polygon class="w2" points="58,108 118,106 102,128 70,128"/>
+              <polygon class="d1" points="52,80 66,78 70,88 62,96 50,92"/>
+              <polygon class="d1" points="104,78 120,78 124,90 112,98 100,90"/>
+              <polygon class="b4" points="82,104 98,104 92,118 84,118"/>
+            </svg>
           </span>
         </button>
       </div>
@@ -313,7 +555,7 @@
     "paseo.hint":"Tiny fox — tap to say hi",
     "paseo.side":"Wanders along the footer",
     "mini.hola":"Hi!",
-    "aria.fox":"Faceted red fox in 3D: drag it or use the arrow keys to spin it; click or press Enter to make it jump",
+    "aria.fox":"Papercraft red fox: drag it or use the arrow keys to tilt it; click or press Enter to make it jump",
     "aria.mini":"Tiny fox: tap to say hi"
   };
   var es = {};
@@ -337,471 +579,50 @@
     langBtn.setAttribute('aria-label', lang === 'es' ? 'Switch to English' : 'Cambiar a español');
   });
 
-  /* ================= Zorro colorado de papel: malla 3D articulada sobre canvas 2D ================= */
-  function sub(a,b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
-  function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
-  function dot(a,b){ return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
-  function norm(a){ var l = Math.sqrt(dot(a,a)) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }
-  function clamp8(v){ return v < 0 ? 0 : v > 255 ? 255 : Math.round(v); }
-  function hash(i){ var s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
-  function ringY(cx, cz, y, rx, rz, n, phase){
-    var pts = [];
-    for(var k=0;k<n;k++){
-      var a = phase + k * Math.PI * 2 / n;
-      pts.push([cx + Math.cos(a)*rx, y, cz + Math.sin(a)*rz]);
-    }
-    return pts;
-  }
-  function ringZ(cx, cy, z, rx, ry, n, phase){
-    var pts = [];
-    for(var k=0;k<n;k++){
-      var a = phase + k * Math.PI * 2 / n;
-      pts.push([cx + Math.cos(a)*rx, cy + Math.sin(a)*ry, z]);
-    }
-    return pts;
-  }
-  function ringX(cx, cy, cz, ry, rz, n, phase){
-    var pts = [];
-    for(var k=0;k<n;k++){
-      var a = phase + k * Math.PI * 2 / n;
-      pts.push([cx, cy + Math.cos(a)*ry, cz + Math.sin(a)*rz]);
-    }
-    return pts;
-  }
-
-  var tris = [];
-  function tri(a, b, c, mat, grp, inner){
-    var cen = [(a[0]+b[0]+c[0])/3, (a[1]+b[1]+c[1])/3, (a[2]+b[2]+c[2])/3];
-    var m = typeof mat === 'function' ? mat(cen) : mat;
-    var N = cross(sub(b,a), sub(c,a));
-    if(dot(N, sub(cen, inner)) < 0){ var t = b; b = c; c = t; }
-    tris.push({ v: [a, b, c], mat: m, g: grp });
-  }
-  function band(A, B, mat, grp, inner){
-    var n = A.length;
-    for(var k=0;k<n;k++){
-      var k2 = (k+1) % n;
-      if(k % 2 === 0){
-        tri(A[k], A[k2], B[k2], mat, grp, inner);
-        tri(A[k], B[k2], B[k], mat, grp, inner);
-      } else {
-        tri(A[k], A[k2], B[k], mat, grp, inner);
-        tri(A[k2], B[k2], B[k], mat, grp, inner);
-      }
-    }
-  }
-  function fan(ring, apex, mat, grp, inner){
-    for(var k=0;k<ring.length;k++){
-      tri(apex, ring[k], ring[(k+1) % ring.length], mat, grp, inner);
-    }
-  }
-  function octa(c, rx, ry, rz, mat, grp){
-    var x1=[c[0]-rx,c[1],c[2]], x2=[c[0]+rx,c[1],c[2]];
-    var y1=[c[0],c[1]-ry,c[2]], y2=[c[0],c[1]+ry,c[2]];
-    var z1=[c[0],c[1],c[2]-rz], z2=[c[0],c[1],c[2]+rz];
-    [[y2,x2,z2],[y2,z2,x1],[y2,x1,z1],[y2,z1,x2],[y1,z2,x2],[y1,x1,z2],[y1,z1,x1],[y1,x2,z1]].forEach(function(f){
-      tri(f[0], f[1], f[2], mat, grp, c);
-    });
-  }
-
-  function buildFox(){
-    var PI = Math.PI;
-    tris = [];
-
-    /* ---------- Torso (10 lados) a lo largo de Z: pose de pie ---------- */
-    var r0 = ringZ(0, 1.32,  0.54, 0.34, 0.30, 10, PI/10);
-    var r1 = ringZ(0, 1.38,  0.30, 0.40, 0.32, 10, PI/10);
-    var r2 = ringZ(0, 1.40,  0.02, 0.41, 0.31, 10, PI/10);
-    var r3 = ringZ(0, 1.40, -0.28, 0.45, 0.31, 10, PI/10);
-    var r4 = ringZ(0, 1.38, -0.55, 0.46, 0.30, 10, PI/10);
-    var r5 = ringZ(0, 1.33, -0.76, 0.32, 0.23, 10, PI/10);
-    var pecho = function(c){
-      if(c[2] < 0.18 || c[1] > 1.42) return 'coat';
-      return Math.abs(c[0]) < 0.30 ? 'cream' : 'coat';
-    };
-    band(r0, r1, pecho, 'body', [0, 1.35, 0.42]);
-    band(r1, r2, pecho, 'body', [0, 1.39, 0.16]);
-    band(r2, r3, pecho, 'body', [0, 1.40, -0.13]);
-    band(r3, r4, pecho, 'body', [0, 1.39, -0.42]);
-    band(r4, r5, 'coat', 'body', [0, 1.36, -0.66]);
-    fan(r0, [0, 1.32, 0.60], pecho, 'body', [0, 1.32, 0.30]);
-    fan(r5, [0, 1.33, -0.82], 'coat', 'body', [0, 1.33, -0.50]);
-
-    /* ---------- Cuello (entre pecho y cabeza, sigue al torso) ---------- */
-    var n0 = ringZ(0, 1.46, 0.40, 0.29, 0.27, 8, PI/8);
-    var n1 = ringZ(0, 1.56, 0.52, 0.25, 0.24, 8, PI/8);
-    var cuello = function(c){ return (c[2] > 0.1 && c[1] < 1.55) ? 'cream' : 'coat'; };
-    band(n0, n1, cuello, 'body', [0, 1.51, 0.46]);
-    fan(n1, [0, 1.56, 0.52], 'coat', 'body', [0, 1.48, 0.52]);
-
-    /* ---------- Cabeza (10 lados): nuca redondeada, mejillas, hocico ---------- */
-    var h0 = ringZ(0, 1.86, -0.42, 0.30, 0.26, 10, PI/10);
-    var h1 = ringZ(0, 1.88, -0.24, 0.50, 0.44, 10, PI/10);
-    var h2 = ringZ(0, 1.86,  0.02, 0.64, 0.50, 10, PI/10);
-    var h3 = ringZ(0, 1.82,  0.30, 0.46, 0.38, 10, PI/10);
-    var h4 = ringZ(0, 1.74,  0.44, 0.24, 0.19, 10, PI/10);
-    var h5 = ringZ(0, 1.70,  0.56, 0.12, 0.09, 10, PI/10);
-    band(h0, h1, 'coat', 'head', [0, 1.87, -0.33]);
-    band(h1, h2, 'coat', 'head', [0, 1.87, -0.11]);
-    band(h2, h3, function(c){
-      if(c[1] < 1.93 && c[2] > 0.02) return 'cream';
-      if(c[1] < 1.72 && c[2] > -0.08) return 'cream';
-      return 'coat';
-    }, 'head', [0, 1.84, 0.16]);
-    band(h3, h4, function(c){
-      if(c[1] > 1.90 && Math.abs(c[0]) < 0.15) return 'coat';
-      if(c[1] > 1.86 && c[2] > 0.34) return 'coat';
-      return 'cream';
-    }, 'head', [0, 1.78, 0.38]);
-    band(h4, h5, function(c){ return c[1] > 1.78 ? 'coat' : 'cream'; }, 'head', [0, 1.72, 0.50]);
-    fan(h5, [0, 1.69, 0.66], function(c){ return c[1] > 1.72 ? 'coat' : 'cream'; }, 'head', [0, 1.70, 0.50]);
-    fan(h0, [0, 1.86, -0.42], 'coat', 'head', [0, 1.86, -0.12]);
-
-    /* ---------- Mejillas blancas en punta (hijas de la cabeza) ---------- */
-    function mejilla(sign){
-      var g = sign < 0 ? 'tuftL' : 'tuftR';
-      var b = ringX(sign*0.42, 1.76, 0.10, 0.24, 0.28, 4, PI/4);
-      var m = ringX(sign*0.72, 1.71, 0.12, 0.14, 0.16, 4, PI/4);
-      band(b, m, 'cream', g, [sign*0.57, 1.74, 0.11]);
-      fan(m, [sign*1.08, 1.66, 0.13], 'cream', g, [sign*0.72, 1.71, 0.12]);
-      fan(b, [sign*0.42, 1.76, 0.10], 'cream', g, [sign*0.54, 1.76, 0.10]);
-    }
-    mejilla(-1);
-    mejilla(1);
-
-    /* ---------- Nariz, ojos con brillo, párpados y boca ---------- */
-    octa([0, 1.695, 0.665], 0.10, 0.085, 0.085, 'dark', 'head');
-    var ojos = [[-0.31,'L'], [0.31,'R']];
-    ojos.forEach(function(e){
-      var sx = e[0], sd = e[1];
-      octa([sx, 2.00, 0.335], 0.075, 0.105, 0.07, 'dark', 'eye' + sd);
-      octa([sx + (sx < 0 ? -0.02 : 0.02), 2.035, 0.39], 0.024, 0.03, 0.018, 'cream', 'glint' + sd);
-      octa([sx, 2.00, 0.34], 0.092, 0.125, 0.085, 'coat', 'lid' + sd);
-    });
-    /* línea de la boca y boca abierta (bostezo/saludo) */
-    octa([0, 1.62, 0.60], 0.05, 0.014, 0.028, 'dark', 'mouth');
-    octa([0, 1.585, 0.585], 0.05, 0.055, 0.035, 'dark', 'mouthOpen');
-
-    /* ---------- Orejas (interior marrón, punta naranja) ---------- */
-    function oreja(cx, out, grp){
-      var base = ringY(cx, 0.0, 2.14, 0.29, 0.21, 4, PI/4);
-      var mid  = ringY(cx + out*0.11, -0.02, 2.56, 0.155, 0.105, 4, PI/4);
-      var dentro = function(c){ return c[2] > 0.015 ? 'brown' : 'coat'; };
-      band(base, mid, dentro, grp, [cx + out*0.055, 2.35, -0.01]);
-      fan(mid, [cx + out*0.27, 2.99, -0.05], 'coat', grp, [cx + out*0.11, 2.40, -0.02]);
-      fan(base, [cx, 2.14, 0.0], 'coat', grp, [cx, 2.34, 0.0]);
-    }
-    oreja(-0.32, -1, 'earL');
-    oreja( 0.32,  1, 'earR');
-
-    /* ---------- Patas delanteras (pivote en el hombro; cuelgan verticales) ---------- */
-    function pataDelantera(cx, grp){
-      var z = 0.40;
-      var t0 = ringY(cx, z,      1.34, 0.135, 0.145, 6, PI/6);
-      var t1 = ringY(cx, z+0.01, 0.72, 0.12, 0.125, 6, PI/6);
-      var t2 = ringY(cx, z+0.01, 0.36, 0.115, 0.12, 6, PI/6);
-      var t3 = ringY(cx, z+0.02, 0.06, 0.11, 0.115, 6, PI/6);
-      band(t0, t1, 'coat', grp, [cx, 1.03, z]);
-      band(t1, t2, 'coat', grp, [cx, 0.54, z]);
-      band(t2, t3, 'brown', grp, [cx, 0.21, z]);
-      fan(t3, [cx, 0.06, z+0.02], 'brown', grp, [cx, 0.26, z]);
-      var p0 = ringZ(cx, 0.09, z - 0.02, 0.12, 0.085, 6, PI/6);
-      var p1 = ringZ(cx, 0.065, z + 0.17, 0.10, 0.055, 6, PI/6);
-      band(p0, p1, 'brown', grp, [cx, 0.075, z + 0.08]);
-      fan(p1, [cx, 0.05, z + 0.30], 'brown', grp, [cx, 0.065, z + 0.15]);
-      fan(p0, [cx, 0.09, z - 0.02], 'brown', grp, [cx, 0.09, z + 0.09]);
-    }
-    pataDelantera(-0.25, 'legL');
-    pataDelantera( 0.25, 'legR');
-
-    /* ---------- Patas traseras en dos tramos: muslo naranja + pierna y garra marrón ---------- */
-    function pataTrasera(cx, sd){
-      var gt = 'thigh' + sd, gs = 'shin' + sd;
-      var a0 = ringY(cx, -0.50, 1.36, 0.17, 0.24, 8, PI/8);
-      var a1 = ringY(cx, -0.55, 1.04, 0.19, 0.24, 8, PI/8);
-      var a2 = ringY(cx, -0.61, 0.74, 0.125, 0.135, 8, PI/8);
-      band(a0, a1, 'coat', gt, [cx, 1.20, -0.52]);
-      band(a1, a2, 'coat', gt, [cx, 0.89, -0.58]);
-      fan(a2, [cx, 0.74, -0.61], 'coat', gt, [cx, 0.95, -0.60]);
-      var s0 = ringY(cx, -0.61, 0.78, 0.115, 0.125, 6, PI/6);
-      var s1 = ringY(cx, -0.58, 0.48, 0.10, 0.105, 6, PI/6);
-      var s2 = ringY(cx, -0.55, 0.22, 0.095, 0.10, 6, PI/6);
-      band(s0, s1, 'brown', gs, [cx, 0.63, -0.59]);
-      band(s1, s2, 'brown', gs, [cx, 0.35, -0.56]);
-      fan(s2, [cx, 0.22, -0.55], 'brown', gs, [cx, 0.45, -0.57]);
-      var p0 = ringZ(cx, 0.10, -0.56, 0.11, 0.08, 6, PI/6);
-      var p1 = ringZ(cx, 0.07, -0.34, 0.095, 0.055, 6, PI/6);
-      band(p0, p1, 'brown', gs, [cx, 0.085, -0.45]);
-      fan(p1, [cx, 0.05, -0.20], 'brown', gs, [cx, 0.07, -0.34]);
-      fan(p0, [cx, 0.10, -0.56], 'brown', gs, [cx, 0.10, -0.45]);
-    }
-    pataTrasera(-0.32, 'L');
-    pataTrasera( 0.32, 'R');
-
-    /* ---------- Cola en bola facetada (centrada en el origen; se ubica según la pose) ---------- */
-    var tTop = [0, 0.52, 0];
-    var tA = ringY(0, 0, 0.34, 0.40, 0.37, 10, PI/10);
-    var tB = ringY(0, 0, 0.10, 0.54, 0.50, 10, PI/10);
-    var tC = ringY(0, 0, -0.14, 0.51, 0.47, 10, PI/10);
-    var tD = ringY(0, 0, -0.34, 0.36, 0.33, 10, PI/10);
-    var tBot = [0, -0.52, 0];
-    var colaMat = function(c){ return (c[1] > -0.02 && c[2] > -0.16) ? 'cream' : 'coat'; };
-    fan(tA, tTop, colaMat, 'tail', [0, 0.16, 0]);
-    band(tA, tB, colaMat, 'tail', [0, 0.22, 0]);
-    band(tB, tC, colaMat, 'tail', [0, -0.02, 0]);
-    band(tC, tD, colaMat, 'tail', [0, -0.24, 0]);
-    fan(tD, tBot, colaMat, 'tail', [0, -0.24, 0]);
-  }
-
-  /* Cámara y luz */
-  var cam = [0.26, 1.84, 5.85];
-  var target = [0.26, 1.52, 0];
-  var fwd = norm(sub(target, cam));
-  var rightV = norm(cross(fwd, [0,1,0]));
-  var upV = cross(rightV, fwd);
-  var LIGHT = norm([-0.35, 0.70, 0.62]);
-
-  var pal = {
-    coat: [240,138,46], deep: [201,106,34], cream: [247,239,225], brown: [130,74,40], dark: [74,44,27],
-    shadow: 'rgba(0,0,0,.38)'
-  };
-  function readPalette(){
-    var cs = getComputedStyle(document.documentElement);
-    function rgb(name, fallback){
-      var v = cs.getPropertyValue(name).trim();
-      if(!v) return fallback;
-      if(v.charAt(0) === '#'){
-        if(v.length === 4) v = '#' + v[1]+v[1]+v[2]+v[2]+v[3]+v[3];
-        return [parseInt(v.slice(1,3),16), parseInt(v.slice(3,5),16), parseInt(v.slice(5,7),16)];
-      }
-      var m = v.match(/\d+/g);
-      return m ? [+m[0], +m[1], +m[2]] : fallback;
-    }
-    pal.coat = rgb('--fox-coat', pal.coat);
-    pal.deep = rgb('--fox-deep', pal.deep);
-    pal.cream = rgb('--fox-cream', pal.cream);
-    pal.brown = rgb('--fox-brown', pal.brown);
-    pal.dark = rgb('--fox-dark', pal.dark);
-    var sh = cs.getPropertyValue('--fox-shadow').trim();
-    if(sh) pal.shadow = sh;
-  }
-
-  function project(p, f, W, H){
-    var dx = p[0]-cam[0], dy = p[1]-cam[1], dz = p[2]-cam[2];
-    var xv = dx*rightV[0] + dy*rightV[1] + dz*rightV[2];
-    var yv = dx*upV[0] + dy*upV[1] + dz*upV[2];
-    var zv = dx*fwd[0] + dy*fwd[1] + dz*fwd[2];
-    if(zv < 0.1) zv = 0.1;
-    return { x: W/2 + f*xv/zv, y: H/2 - f*yv/zv, z: zv };
-  }
-
-  /* Jerarquía: cabeza (nuca) sobre el torso, patas con hombro/rodilla, cola; el torso rota y baja al sentarse */
-  function spineXf(p, s){
-    var a = -1.38 * s, ca = Math.cos(a), sa = Math.sin(a);
-    var y = p[1] - 1.42, z = p[2] + 0.55;
-    return [p[0], 1.42 + y*ca - z*sa - 0.98*s, -0.55 + y*sa + z*ca + 0.65*s];
-  }
-  function rotX(y, z, a){
-    var c = Math.cos(a), s = Math.sin(a);
-    return [y*c - z*s, y*s + z*c];
-  }
-  function transformV(v, grp, o){
-    var x = v[0], y = v[1], z = v[2];
-    var s = o.sienta;
-
-    var enCabeza = !(grp === 'body' || grp === 'tail' || grp === 'legL' || grp === 'legR' ||
-      grp === 'thighL' || grp === 'thighR' || grp === 'shinL' || grp === 'shinR');
-
-    if(grp === 'tail'){
-      var t = Math.max(0, Math.min(1, (y + 0.52) / 1.04));
-      var a = o.cola * Math.sin(o.fase) * (0.30 + 0.70*t) + o.cola * 0.22 * Math.sin(o.fase*2 - t*1.6) * t;
-      var dy = y + 0.52;
-      var nx = x*Math.cos(a) - dy*Math.sin(a);
-      var ny = -0.52 + x*Math.sin(a) + dy*Math.cos(a);
-      x = nx + 0.36 + 0.50*s;
-      y = ny + 1.92 - 1.37*s;
-      z = z - 1.00 + 1.05*s;
-    } else if(grp === 'earL' || grp === 'earR'){
-      var ang = grp === 'earL' ? o.orejaL : -o.orejaR;
-      var px = grp === 'earL' ? -0.32 : 0.32, py = 2.16;
-      var ex = x - px, ey = y - py;
-      x = px + ex*Math.cos(ang) - ey*Math.sin(ang);
-      y = py + ex*Math.sin(ang) + ey*Math.cos(ang);
-    } else if(grp === 'lidL' || grp === 'lidR'){
-      y += (1 - o.parpado) * 0.20;
-      z += -0.12 + 0.135 * o.parpado;
-    } else if(grp === 'mouthOpen'){
-      var ms = Math.max(0.0001, o.boca);
-      x *= ms; y = 1.60 + (y - 1.60) * ms; z = 0.585 + (z - 0.585) * ms;
-    }
-
-    if(enCabeza){
-      /* rotación de cabeza en su espacio local (pivote en la nuca) */
-      var nx0 = 0, ny0 = 1.46, nz0 = 0.04;
-      x -= nx0; y -= ny0; z -= nz0;
-      var cy1 = Math.cos(o.cabezaYaw), sy1 = Math.sin(o.cabezaYaw);
-      var x1 = x*cy1 + z*sy1, z1 = -x*sy1 + z*cy1;
-      var cp = Math.cos(o.cabezaPitch), sp = Math.sin(o.cabezaPitch);
-      var y2 = y*cp - z1*sp, z2 = y*sp + z1*cp;
-      var ct = Math.cos(o.cabezaTilt), st = Math.sin(o.cabezaTilt);
-      var x3 = x1*ct - y2*st, y3 = x1*st + y2*ct;
-      x = x3 + nx0; y = y3 + ny0; z = z2 + nz0;
-      /* se monta sobre el cuello y acompaña al torso */
-      var hq = spineXf([x, y + 0.06, z + 0.52], s);
-      /* se mantiene erguida al sentarse */
-      var nw = spineXf([0, 1.52, 0.56], s);
-      var up = rotX(hq[1] - nw[1], hq[2] - nw[2], 1.38 * s);
-      x = hq[0]; y = up[0] + nw[1]; z = up[1] + nw[2];
-    } else if(grp === 'legL' || grp === 'legR'){
-      var lx = grp === 'legL' ? -0.25 : 0.25;
-      var sh = [lx, 1.36, 0.40];
-      var la = -(o.pata * (grp === 'legR' ? 1 : 0) * 0.95 + o.tuck * 0.55);
-      var lr = rotX(y - sh[1], z - sh[2], la);
-      var shW = spineXf(sh, s);
-      x = x - sh[0] + shW[0];
-      y = lr[0] + shW[1];
-      z = lr[1] + shW[2];
-      var tLeg = Math.max(0, Math.min(1, (shW[1] - y) / 1.30));
-      z += 0.24 * s * tLeg;
-    } else if(grp === 'thighL' || grp === 'thighR' || grp === 'shinL' || grp === 'shinR'){
-      var hx = grp.charAt(grp.length - 1) === 'L' ? -0.32 : 0.32;
-      var sH = Math.min(1, s + 0.4*o.tuck);
-      if(grp.indexOf('thigh') === 0){
-        var hp0 = [hx, 1.36, -0.50];
-        var hpW = spineXf(hp0, s);
-        var tr = rotX(y - hp0[1], z - hp0[2], 2.75 * sH);
-        x = x - hp0[0] + hpW[0];
-        y = hpW[1] + tr[0];
-        z = hpW[2] + tr[1];
-      } else {
-        var KsY = 0.78, KsZ = -0.61;
-        var ptY = KsY + (0.10 - KsY) * sH;
-        var ptZ = KsZ + (-0.04 - KsZ) * sH;
-        var sc = 1 - 0.40 * sH;
-        var tr2 = rotX((y - KsY) * sc, (z - KsZ) * sc, -1.32 * sH);
-        x += (grp.charAt(grp.length - 1) === 'L' ? -0.08 : 0.08) * sH;
-        y = ptY + tr2[0];
-        z = ptZ + tr2[1];
-      }
-    } else if(grp === 'body'){
-      var bq = spineXf([x, y, z], s);
-      x = bq[0]; y = bq[1]; z = bq[2];
-    }
-
-    var sq = o.squash;
-    var br = 1 + 0.009 * Math.sin(o.t * 1.7);
-    y *= br * (1 - 0.14*sq);
-    x *= (1 + 0.07*sq);
-    z *= (1 + 0.07*sq);
-
-    y += o.alza;
-    var cy = Math.cos(o.yaw), sy = Math.sin(o.yaw);
-    var xr = x*cy + z*sy;
-    var zr = -x*sy + z*cy;
-    return [xr, y, zr];
-  }
-
-  function renderFox(ctx, W, H, o){
-    ctx.clearRect(0, 0, W, H);
-    var f = H * 1.62;
-    var g0 = project([0.16,0,0], f, W, H);
-    var gx = project([0.86,0,0], f, W, H);
-    var rx = Math.abs(gx.x - g0.x) * (1 + 0.22 * (1 - o.sienta));
-    var jN = Math.min(1, Math.max(0, o.alza / 0.95));
-    ctx.save();
-    ctx.globalAlpha = 1 - 0.45 * jN;
-    ctx.fillStyle = pal.shadow;
-    ctx.beginPath();
-    ctx.ellipse(g0.x, g0.y + H*0.012, rx*(1 - 0.28*jN), rx*0.30*(1 - 0.28*jN), 0, 0, Math.PI*2);
-    ctx.fill();
-    ctx.restore();
-
-    var list = [];
-    for(var i=0;i<tris.length;i++){
-      var t = tris[i];
-      var w0 = transformV(t.v[0], t.g, o);
-      var w1 = transformV(t.v[1], t.g, o);
-      var w2 = transformV(t.v[2], t.g, o);
-      var N = norm(cross(sub(w1, w0), sub(w2, w0)));
-      var cen = [(w0[0]+w1[0]+w2[0])/3, (w0[1]+w1[1]+w2[1])/3, (w0[2]+w1[2]+w2[2])/3];
-      if(dot(N, [cam[0]-cen[0], cam[1]-cen[1], cam[2]-cen[2]]) <= 0) continue;
-      var diff = Math.max(0, dot(N, LIGHT));
-      var shade;
-      if(t.mat === 'cream'){
-        shade = 0.80 + 0.26*diff + (hash(i) - 0.5)*0.05;
-        if(shade < 0.74) shade = 0.74;
-        if(shade > 1.06) shade = 1.06;
-      } else {
-        shade = 0.62 + 0.50*diff + (hash(i) - 0.5)*0.08;
-        if(shade < 0.44) shade = 0.44;
-        if(shade > 1.14) shade = 1.14;
-      }
-      var base = pal[t.mat] || pal.coat;
-      var edge = shade * 0.86;
-      var p0 = project(w0, f, W, H), p1 = project(w1, f, W, H), p2 = project(w2, f, W, H);
-      list.push({
-        z: (p0.z + p1.z + p2.z)/3,
-        x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
-        c: 'rgb(' + clamp8(base[0]*shade) + ',' + clamp8(base[1]*shade) + ',' + clamp8(base[2]*shade) + ')',
-        e: 'rgb(' + clamp8(base[0]*edge) + ',' + clamp8(base[1]*edge) + ',' + clamp8(base[2]*edge) + ')'
-      });
-    }
-    list.sort(function(a, b){ return b.z - a.z; });
-    for(var j=0;j<list.length;j++){
-      var q = list[j];
-      ctx.beginPath();
-      ctx.moveTo(q.x0, q.y0);
-      ctx.lineTo(q.x1, q.y1);
-      ctx.lineTo(q.x2, q.y2);
-      ctx.closePath();
-      ctx.fillStyle = q.c;
-      ctx.fill();
-      ctx.strokeStyle = q.e;
-      ctx.lineWidth = 0.6;
-      ctx.stroke();
-    }
-  }
-
-  function setupCanvas(canvas, W, H){
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    var ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return { ctx: ctx, dpr: dpr };
-  }
-
-  var heroCanvas = document.getElementById('foxCanvas');
-  var hero = setupCanvas(heroCanvas, 340, 400);
-  var heroCtx = hero.ctx, heroDpr = hero.dpr;
-  var miniCanvas = document.getElementById('miniCanvas');
-  var mini = setupCanvas(miniCanvas, 120, 140);
-  var miniCtx = mini.ctx, miniDpr = mini.dpr;
+  /* ================= Zorro colorado de papel: títere SVG articulado ================= */
+  var foxBtn = document.getElementById('foxBtn');
+  var foxSvg = document.getElementById('foxSvg');
+  var foxRoot = document.getElementById('foxRoot');
+  var foxShadow = document.getElementById('foxShadow');
+  var gHead = document.getElementById('head');
+  var gEarL = document.getElementById('earL'), gEarR = document.getElementById('earR');
+  var gFace = document.getElementById('faceShift');
+  var gEyeL = document.getElementById('eyeL'), gEyeR = document.getElementById('eyeR');
+  var gHappyL = document.getElementById('eyeHappyL'), gHappyR = document.getElementById('eyeHappyR');
+  var gMouthOpen = document.getElementById('mouthOpen');
+  var gMouthSmile = document.getElementById('mouthSmile');
+  var gLegL = document.getElementById('legFL'), gLegR = document.getElementById('legFR');
+  var gTail = document.getElementById('tailBall');
+  var gSit = document.getElementById('bodySit');
+  var gStand = document.getElementById('standGroup');
+  var miniBtn = document.getElementById('miniFox');
 
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var REST_YAW = -0.22;
-  var yaw = REST_YAW, yawVel = 0, keyDir = 0;
-  var dragging = false, dragMoved = false, suppressClick = false;
-  var dragX = 0, dragYaw = 0, lastTouch = 0, lastMoveX = 0, lastMoveT = 0;
-  var visible = true, raf = 0, prevT = 0;
-  var pointerIn = false, ptrX = 0, ptrY = 0;
-  var foxBtn = document.getElementById('foxBtn');
+
+  function clamp(v, a, b){ return v < a ? a : v > b ? b : v; }
+  function ez(v, t, s, dt){ return v + (t - v) * (1 - Math.exp(-s * dt)); }
+  function smooth(a, b, x){ var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
   var cur = {
-    t: 0, alza: 0, vy: 0, squash: 0, pata: 0, tuck: 0, boca: 0, parpado: 0, sienta: 1,
-    cabezaYaw: 0, cabezaPitch: 0, cabezaTilt: 0, orejaL: 0, orejaR: 0, cola: 0.16, fase: 0.6
+    t: 0, sienta: 1, alza: 0, vy: 0, squash: 0,
+    tilt: 0, headX: 0, headY: 0, faceX: 0, faceY: 0,
+    earL: 0, earR: 0, paw: 0, tuck: 0, boca: 0, parpado: 0,
+    cola: 0.12, fase: 0.5
   };
-  var happyUntil = -1;
-  var sientaGoal = 1;
+  var sientaGoal = 1, happyUntil = -1;
 
-  function ez(v, t, s, dt){ return v + (t - v) * (1 - Math.exp(-s * dt)); }
+  var giro = 0, giroVel = 0, keyDir = 0;
+  var dragging = false, dragMoved = false, suppressClick = false;
+  var dragX = 0, dragGiro = 0, lastTouch = 0, lastMoveX = 0, lastMoveT = 0;
+  var visible = true, raf = 0, prevT = 0;
+  var pointerIn = false, ptrX = 0, ptrY = 0;
 
   var ACTS = [
     { n: 'nada', d: 1.0 },
-    { n: 'mira', d: 2.0, dir: 1 },
+    { n: 'mira', d: 1.9, dir: 1 },
     { n: 'pararse', d: 1.8 },
     { n: 'mira', d: 1.6, dir: -1 },
-    { n: 'cola', d: 1.8 },
+    { n: 'cola', d: 1.7 },
     { n: 'oreja', d: 0.9, side: 1 },
     { n: 'sentarse', d: 1.5 },
     { n: 'parpadeo', d: 0.7 },
@@ -810,13 +631,12 @@
     { n: 'pata', d: 1.9 },
     { n: 'bostezo', d: 2.2 },
     { n: 'nada', d: 1.0 },
-    { n: 'mira', d: 2.0, dir: 1 },
+    { n: 'mira', d: 1.9, dir: 1 },
     { n: 'ladea', d: 1.6, dir: 1 },
     { n: 'oreja', d: 0.9, side: -1 },
     { n: 'parpadeo', d: 0.7 },
     { n: 'nada', d: 0.9 }
   ];
-
   var actIdx = 0, actT = 0;
   var nextBlink = 1.8, blinkUntil = -1, blink2Until = -1;
 
@@ -826,7 +646,8 @@
   }
 
   function updateAnim(dt){
-    var yn = 0, pn = 0, tn = 0, el = 0, er = 0, colaA = 0.16, pata = 0, boca = 0, parpa = 0, tuck = 0;
+    var tTilt = 0, tHeadX = 0, tHeadY = 0, tFaceX = 0, tFaceY = 0;
+    var tEarL = 0, tEarR = 0, tCola = 0.12, tPaw = 0, tBoca = 0, tParpa = 0, tTuck = 0;
     if(!reduce){
       actT += dt;
       var A = ACTS[actIdx];
@@ -836,20 +657,20 @@
         else if(A.n === 'sentarse') sientaGoal = 1;
       }
       var e = env(actT, A.d);
-      if(A.n === 'mira'){ yn = (A.dir || 1) * 0.26 * e; pn = -0.06 * e; }
-      else if(A.n === 'ladea'){ tn = (A.dir || 1) * 0.15 * e; yn = -(A.dir || 1) * 0.07 * e; }
-      else if(A.n === 'cola'){ colaA = 0.16 + 0.44 * e; }
-      else if(A.n === 'pata'){ pata = e; tn = 0.06 * e; yn = -0.05 * e; }
-      else if(A.n === 'bostezo'){ boca = 0.8 * e; parpa = 0.9 * e; pn = -0.18 * e; el = 0.12 * e; er = 0.12 * e; }
+      if(A.n === 'mira'){ tFaceX = (A.dir || 1) * 5 * e; tTilt = (A.dir || 1) * 4.5 * e; tHeadX = (A.dir || 1) * 2.5 * e; }
+      else if(A.n === 'ladea'){ tTilt = (A.dir || 1) * 8 * e; tHeadX = (A.dir || 1) * 2 * e; }
+      else if(A.n === 'cola'){ tCola = 0.12 + 0.45 * e; }
+      else if(A.n === 'pata'){ tPaw = e; tTilt = 3 * e; tHeadX = -2 * e; }
+      else if(A.n === 'bostezo'){ tBoca = 0.85 * e; tParpa = e; tTilt = -4.5 * e; tHeadY = -3 * e; tEarL = 8 * e; tEarR = 8 * e; }
       else if(A.n === 'oreja'){
         var u = (actT - 0.18) / (A.d - 0.36);
         if(u > 0 && u < 1){
-          var tw = 0.36 * Math.sin(u * Math.PI);
-          if(A.side > 0) er = tw; else el = tw;
+          var tw = 12 * Math.sin(u * Math.PI);
+          if(A.side > 0) tEarR = tw; else tEarL = tw;
         }
       }
       else if(A.n === 'parpadeo'){
-        if((actT > 0.12 && actT < 0.26) || (actT > 0.38 && actT < 0.52)) parpa = 1;
+        if((actT > 0.12 && actT < 0.26) || (actT > 0.38 && actT < 0.52)) tParpa = 1;
       }
 
       /* parpadeo espontáneo */
@@ -859,96 +680,126 @@
           blink2Until = Math.random() < 0.4 ? cur.t + 0.34 : -1;
           nextBlink = cur.t + 2.8 + Math.random() * 3.4;
         }
-        if(cur.t < blinkUntil || (blink2Until > 0 && cur.t > blink2Until - 0.14 && cur.t < blink2Until)) parpa = 1;
+        if(cur.t < blinkUntil || (blink2Until > 0 && cur.t > blink2Until - 0.14 && cur.t < blink2Until)) tParpa = 1;
       }
 
-      /* sigue al puntero con la cabeza */
+      /* sigue al puntero */
       if(pointerIn && !dragging){
         var r = foxBtn.getBoundingClientRect();
         if(r.width > 0){
           var nx = (ptrX - (r.left + r.width / 2)) / (r.width / 2);
           var ny = (ptrY - (r.top + r.height * 0.42)) / (r.height * 0.5);
-          yn = Math.max(-1, Math.min(1, nx)) * 0.30;
-          pn = Math.max(-1, Math.min(1, ny)) * 0.14;
+          nx = clamp(nx, -1, 1); ny = clamp(ny, -1, 1);
+          tFaceX = nx * 5; tFaceY = ny * 3;
+          tTilt = nx * 4.5; tHeadY = ny * 2;
         }
       }
 
-      /* salto y saludo contento */
-      if(cur.alza > 0){ tuck = 0.45; el += 0.08; er += 0.08; colaA = Math.max(colaA, 0.42); }
+      /* en el aire y saludo contento */
+      if(cur.alza > 0){ tTuck = 1; tEarL = 7; tEarR = 7; tCola = Math.max(tCola, 0.42); }
       if(cur.t < happyUntil){
-        parpa = Math.max(parpa, 0.45);
-        boca = Math.max(boca, 0.3);
-        colaA = Math.max(colaA, 0.45);
+        tParpa = Math.max(tParpa, 0.55);
+        tBoca = Math.max(tBoca, 0.34);
+        tCola = Math.max(tCola, 0.45);
       }
     }
-    cur.cabezaYaw = ez(cur.cabezaYaw, yn, 6.5, dt);
-    cur.cabezaPitch = ez(cur.cabezaPitch, pn, 6.5, dt);
-    cur.cabezaTilt = ez(cur.cabezaTilt, tn, 6.5, dt);
-    cur.orejaL = ez(cur.orejaL, el, 14, dt);
-    cur.orejaR = ez(cur.orejaR, er, 14, dt);
-    cur.cola = ez(cur.cola, colaA, 5, dt);
-    cur.pata = ez(cur.pata, pata, 7, dt);
-    cur.boca = ez(cur.boca, boca, 10, dt);
-    cur.parpado = ez(cur.parpado, parpa, 24, dt);
-    cur.tuck = ez(cur.tuck, tuck, 9, dt);
-    cur.sienta = ez(cur.sienta, sientaGoal, 5.5, dt);
+    cur.tilt = ez(cur.tilt, tTilt, 6.5, dt);
+    cur.headX = ez(cur.headX, tHeadX, 6.5, dt);
+    cur.headY = ez(cur.headY, tHeadY, 6.5, dt);
+    cur.faceX = ez(cur.faceX, tFaceX, 8, dt);
+    cur.faceY = ez(cur.faceY, tFaceY, 8, dt);
+    cur.earL = ez(cur.earL, tEarL, 15, dt);
+    cur.earR = ez(cur.earR, tEarR, 15, dt);
+    cur.cola = ez(cur.cola, tCola, 5, dt);
+    cur.paw = ez(cur.paw, tPaw, 7, dt);
+    cur.boca = ez(cur.boca, tBoca, 10, dt);
+    cur.parpado = ez(cur.parpado, tParpa, 24, dt);
+    cur.tuck = ez(cur.tuck, tTuck, 9, dt);
+    cur.sienta = ez(cur.sienta, sientaGoal, 5.0, dt);
     cur.fase += dt * (1.4 + (cur.cola > 0.3 ? 2.2 : 0.4));
   }
 
-  function stateForDraw(){
-    return {
-      yaw: yaw + (reduce ? 0 : Math.sin(cur.t * 0.42) * 0.02),
-      alza: cur.alza, squash: cur.squash, t: cur.t,
-      cabezaYaw: cur.cabezaYaw, cabezaPitch: cur.cabezaPitch, cabezaTilt: cur.cabezaTilt,
-      orejaL: cur.orejaL, orejaR: cur.orejaR,
-      pata: cur.pata, tuck: cur.tuck, boca: cur.boca, parpado: cur.parpado, sienta: cur.sienta,
-      cola: cur.cola, fase: cur.fase
-    };
-  }
-  function drawHero(){
-    heroCtx.setTransform(heroDpr, 0, 0, heroDpr, 0, 0);
-    renderFox(heroCtx, 340, 400, stateForDraw());
-  }
-  function renderMini(){
-    miniCtx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
-    renderFox(miniCtx, 120, 140, {
-      yaw: 0.30, alza: 0, squash: 0, t: 0,
-      cabezaYaw: 0, cabezaPitch: 0, cabezaTilt: 0, orejaL: 0, orejaR: 0,
-      pata: 0, tuck: 0, boca: 0, parpado: 0, sienta: 1, cola: 0.14, fase: 0.9
-    });
+  function drawFox(){
+    var sit = cur.sienta;
+    var stand = 1 - sit;
+    var sitOp = smooth(0.3, 0.7, sit);
+    gSit.style.opacity = sitOp.toFixed(3);
+    gStand.style.opacity = (1 - sitOp).toFixed(3);
+    gSit.style.visibility = sitOp > 0.02 ? 'visible' : 'hidden';
+    gStand.style.visibility = sitOp < 0.98 ? 'visible' : 'hidden';
+
+    gHead.setAttribute('transform',
+      'translate(' + (10 * stand + cur.headX).toFixed(2) + ' ' + (6 * stand + cur.headY).toFixed(2) + ')' +
+      ' rotate(' + cur.tilt.toFixed(2) + ' 176 330)');
+    gFace.setAttribute('transform', 'translate(' + cur.faceX.toFixed(2) + ' ' + cur.faceY.toFixed(2) + ')');
+    gEarL.setAttribute('transform', 'rotate(' + (-cur.earL).toFixed(2) + ' 96 166)');
+    gEarR.setAttribute('transform', 'rotate(' + (cur.earR).toFixed(2) + ' 250 152)');
+
+    gLegL.setAttribute('transform', 'translate(' + (94 * stand).toFixed(2) + ' 0) rotate(' + (-cur.tuck * 14).toFixed(2) + ' 66 480)');
+    gLegR.setAttribute('transform', 'translate(' + (52 * stand).toFixed(2) + ' 0) rotate(' + (-(cur.paw * 24 + cur.tuck * 14)).toFixed(2) + ' 178 480)');
+
+    var wag = cur.cola * Math.sin(cur.fase) * 16;
+    var pivY = 612 - 76 * stand;
+    gTail.setAttribute('transform',
+      'translate(' + (5 * stand).toFixed(2) + ' ' + (-236 * stand).toFixed(2) + ')' +
+      ' rotate(' + wag.toFixed(2) + ' 427 ' + pivY.toFixed(1) + ')');
+
+    var p = cur.parpado;
+    var closed = p > 0.6;
+    gHappyL.style.opacity = closed ? 1 : 0;
+    gHappyR.style.opacity = closed ? 1 : 0;
+    gEyeL.style.opacity = closed ? 0 : 1;
+    gEyeR.style.opacity = closed ? 0 : 1;
+    var sy = Math.max(0.12, 1 - p * 1.2).toFixed(2);
+    gEyeL.setAttribute('transform', 'translate(78 215) scale(1 ' + sy + ') translate(-78 -215)');
+    gEyeR.setAttribute('transform', 'translate(196 216) scale(1 ' + sy + ') translate(-196 -216)');
+
+    var bo = clamp(cur.boca * 2.2, 0, 1);
+    gMouthOpen.style.opacity = bo.toFixed(2);
+    gMouthOpen.setAttribute('transform', 'translate(138 292) scale(' + (0.6 + 0.4 * bo).toFixed(2) + ' ' + Math.max(0.05, cur.boca).toFixed(2) + ') translate(-138 -292)');
+    gMouthSmile.style.opacity = cur.boca > 0.35 ? 0 : 1;
+
+    var sq = cur.squash;
+    var sx2 = (1 + 0.06 * sq).toFixed(3), sy2 = (1 - 0.12 * sq).toFixed(3);
+    foxRoot.setAttribute('transform',
+      'translate(0 ' + (-cur.alza).toFixed(2) + ')' +
+      ' translate(250 626) scale(' + sx2 + ' ' + sy2 + ') translate(-250 -626)');
+    var jN = clamp(cur.alza / 80, 0, 1);
+    foxShadow.setAttribute('transform', 'translate(268 624) scale(' + (1 - 0.3 * jN).toFixed(3) + ' ' + (1 - 0.3 * jN).toFixed(3) + ') translate(-268 -624)');
+    foxShadow.style.opacity = (1 - 0.45 * jN).toFixed(2);
+
+    var sway = reduce ? 0 : Math.sin(cur.t * 0.5) * 1.6;
+    foxSvg.style.transform = 'perspective(900px) rotateY(' + (giro + sway).toFixed(2) + 'deg)';
   }
 
   function tick(now){
     if(!visible){ raf = 0; return; }
-    var dt = prevT ? Math.min((now - prevT)/1000, 0.05) : 0.016;
+    var dt = prevT ? Math.min((now - prevT) / 1000, 0.05) : 0.016;
     prevT = now;
     cur.t += dt;
     if(!dragging){
       if(keyDir){
-        yaw += keyDir * 2.4 * dt;
+        giro = clamp(giro + keyDir * 40 * dt, -28, 28);
         lastTouch = now;
       } else {
-        yaw += yawVel * dt;
-        yawVel *= Math.exp(-3.4 * dt);
-        if(now - lastTouch > 2200){
-          var d = (-0.55 + 0.33 * cur.sienta) - yaw;
-          while(d > Math.PI) d -= Math.PI*2;
-          while(d < -Math.PI) d += Math.PI*2;
-          if(Math.abs(d) > 0.0015) yaw += d * Math.min(1, dt * 2.2);
+        giro = clamp(giro + giroVel * dt, -28, 28);
+        giroVel *= Math.exp(-3.4 * dt);
+        if(now - lastTouch > 2000){
+          giro = ez(giro, 0, 2.4, dt);
         }
       }
     }
     if(cur.alza > 0 || cur.vy > 0){
-      cur.vy -= 12.5 * dt;
+      cur.vy -= 1450 * dt;
       cur.alza += cur.vy * dt;
       if(cur.alza <= 0){
-        if(cur.vy < -1) cur.squash = Math.min(1, -cur.vy / 6.5);
+        if(cur.vy < -1) cur.squash = Math.min(1, -cur.vy / 430);
         cur.alza = 0; cur.vy = 0;
       }
     }
     cur.squash *= Math.exp(-7 * dt);
     updateAnim(dt);
-    drawHero();
+    drawFox();
     raf = requestAnimationFrame(tick);
   }
   function startLoop(){
@@ -958,14 +809,14 @@
   }
   function blinkOnce(){
     cur.parpado = 1;
-    drawHero();
+    drawFox();
     clearTimeout(blinkOnce._t);
-    blinkOnce._t = setTimeout(function(){ cur.parpado = 0; drawHero(); }, 140);
+    blinkOnce._t = setTimeout(function(){ cur.parpado = 0; drawFox(); }, 150);
   }
   function jumpFox(){
     if(reduce){ blinkOnce(); return; }
     if(cur.alza <= 0 && cur.vy === 0){
-      cur.vy = 4.8;
+      cur.vy = 480;
       cur.alza = 0.001;
       happyUntil = cur.t + 0.55;
     }
@@ -981,10 +832,10 @@
     dragging = true;
     dragMoved = false;
     dragX = e.clientX;
-    dragYaw = yaw;
+    dragGiro = giro;
     lastMoveX = e.clientX;
     lastMoveT = performance.now();
-    yawVel = 0;
+    giroVel = 0;
     try{ foxBtn.setPointerCapture(e.pointerId); }catch(err){}
   });
   foxBtn.addEventListener('pointermove', function(e){
@@ -994,19 +845,19 @@
     if(!dragMoved && Math.abs(dx) > 5) dragMoved = true;
     if(!dragMoved) return;
     var nowMs = performance.now();
-    var dtm = Math.max((nowMs - lastMoveT)/1000, 0.008);
-    yawVel = Math.max(-9, Math.min(9, ((e.clientX - lastMoveX)/foxWidth()) * Math.PI * 1.7 / dtm));
+    var dtm = Math.max((nowMs - lastMoveT) / 1000, 0.008);
+    giroVel = clamp(((e.clientX - lastMoveX) / foxWidth()) * 70 / dtm, -200, 200);
     lastMoveX = e.clientX;
     lastMoveT = nowMs;
-    yaw = dragYaw + (dx / foxWidth()) * Math.PI * 1.7;
+    giro = clamp(dragGiro + (dx / foxWidth()) * 70, -28, 28);
     lastTouch = nowMs;
-    if(reduce) drawHero();
+    if(reduce) drawFox();
   });
   function endDrag(e){
     if(!dragging) return;
     dragging = false;
     lastTouch = performance.now();
-    if(performance.now() - lastMoveT > 90) yawVel = 0;
+    if(performance.now() - lastMoveT > 90) giroVel = 0;
     suppressClick = dragMoved;
     if(dragMoved){
       setTimeout(function(){ suppressClick = false; }, 140);
@@ -1024,7 +875,7 @@
       e.preventDefault();
       keyDir = e.key === 'ArrowRight' ? 1 : -1;
       lastTouch = performance.now();
-      if(reduce){ yaw += keyDir * 0.12; drawHero(); }
+      if(reduce){ giro = clamp(giro + keyDir * 8, -28, 28); drawFox(); }
     }
   });
   foxBtn.addEventListener('keyup', function(e){
@@ -1050,10 +901,7 @@
     });
   }
 
-  buildFox();
-  readPalette();
-  drawHero();
-  renderMini();
+  drawFox();
 
   var themeBtn = document.getElementById('theme');
   var theme = 'dark';
@@ -1062,9 +910,6 @@
     document.documentElement.setAttribute('data-theme', theme);
     themeBtn.textContent = theme === 'dark' ? 'Papel' : 'Noche';
     themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro');
-    readPalette();
-    drawHero();
-    renderMini();
   });
 
   function saltar(btn, ms){
@@ -1074,7 +919,6 @@
     clearTimeout(btn._t);
     btn._t = setTimeout(function(){ btn.classList.remove('salta'); }, ms);
   }
-  var miniBtn = document.getElementById('miniFox');
   miniBtn.addEventListener('click', function(){ saltar(miniBtn, 1400); });
 })();
 </script>

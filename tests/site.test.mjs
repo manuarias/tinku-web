@@ -369,6 +369,112 @@ test('public GitHub repos are linked from the projects section', () => {
   assert.equal([...html.matchAll(/href="https:\/\/github\.com\/manuarias\//g)].length, 3);
 });
 
+test('all inline icons are decorative <svg> marks with the shared .ico class', () => {
+  for (const [name, page] of PAGES) {
+    const svgs = [...page.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/g)].map((m) => m[0]);
+    assert.equal(svgs.length, 7, `${name}: expected 7 inline SVG icons (4 hero items + 3 repo links)`);
+
+    for (const svg of svgs) {
+      const tag = svg.slice(0, svg.indexOf('>') + 1);
+      assert.match(tag, /\baria-hidden="true"/, `${name}: icon must be aria-hidden: ${tag}`);
+      assert.match(tag, /\bfocusable="false"/, `${name}: icon must have focusable="false": ${tag}`);
+      assert.match(tag, /\bclass="ico"/, `${name}: icon must use the .ico class: ${tag}`);
+      assert.doesNotMatch(tag, /\bsrc=/, `${name}: icons must be inline, not embedded: ${tag}`);
+    }
+    assert.doesNotMatch(page, /<use\b/i, `${name}: icons must be inline, not <use> sprite references`);
+  }
+});
+
+test('every hero item renders its own icon before the text', () => {
+  const icon = String.raw`<svg\b[^>]*\bclass="ico"[^>]*>[\s\S]*?<\/svg>`;
+
+  for (const [name, page] of PAGES) {
+    const here = page.match(/<div class="here">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    assert.ok(here, `${name}: .here block is missing`);
+
+    assert.match(
+      here,
+      new RegExp(String.raw`<span class="loc">\s*${icon}\s*Tandil, Argentina\s*<\/span>`),
+      `${name}: the hero location must render its wave icon inside span.loc before the text`,
+    );
+
+    for (const [href, text] of [
+      ['mailto:arias\\.emanuel@gmail\\.com', 'arias\\.emanuel@gmail\\.com'],
+      ['https://github\\.com/manuarias', 'GitHub'],
+      ['https://www\\.linkedin\\.com/in/ariasemanuel', 'LinkedIn'],
+    ]) {
+      assert.match(
+        here,
+        new RegExp(String.raw`<a\b[^>]*\bhref="${href}"[^>]*>\s*${icon}\s*${text}\s*<\/a>`),
+        `${name}: hero link ${href} must render its icon before the text`,
+      );
+    }
+
+    const anchors = [...here.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
+    assert.equal(anchors.length, 3, `${name}: expected 3 hero links`);
+    const bodies = anchors.map((a) => a.match(/<svg\b[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '');
+    assert.equal(new Set(bodies).size, 3, `${name}: each hero link must render a distinct icon`);
+    assert.match(bodies[0], /<rect\b/, `${name}: the email icon must draw the envelope body`);
+
+    // El link de GitHub del hero comparte exactamente el mark que usan los links de repos.
+    const repoBodies = [
+      ...page.matchAll(/<a\b[^>]*\bclass="repo"[^>]*>\s*<svg\b[^>]*>([\s\S]*?)<\/svg>/g),
+    ].map((m) => m[1]);
+    assert.equal(repoBodies.length, 3, `${name}: expected 3 repo links with an inline GitHub mark`);
+    for (const body of repoBodies) {
+      assert.equal(body, bodies[1], `${name}: repo links must reuse the GitHub mark icon`);
+    }
+  }
+});
+
+test('the Tandil wave icon is a stroked accent-colored inline SVG', () => {
+  assert.match(
+    sourceCss,
+    /\.here\s+\.loc\s+\.ico\{[^}]*color:\s*var\(--accent\)/,
+    'the wave icon must use the accent token',
+  );
+  assert.match(sourceCss, /\.here\s+\.loc\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center/, 'span.loc must be a flex row');
+  assert.match(sourceCss, /\.here\s+a\{[^}]*display:\s*inline-flex[^}]*align-items:\s*center/, '.here links must be flex rows');
+  assert.match(
+    sourceCss,
+    /\.ico\{[^}]*width:\s*14px[^}]*height:\s*14px/,
+    '.ico must be a 14px square',
+  );
+
+  for (const [name, page] of PAGES) {
+    const here = page.match(/<div class="here">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    const waveTag = here.match(/<svg\b[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? '';
+    assert.match(waveTag, /stroke="currentColor"/, `${name}: the wave must be stroked in currentColor`);
+    assert.match(waveTag, /stroke-linecap="round"/, `${name}: the wave needs rounded caps`);
+  }
+});
+
+test('project repo links render the GitHub mark before "GitHub ↗"', () => {
+  for (const [name, page] of PAGES) {
+    const repoBlocks = [
+      ...page.matchAll(/<a\b[^>]*\bclass="repo"[^>]*>([\s\S]*?)<\/a>/g),
+    ].map((m) => m[1]);
+    assert.equal(repoBlocks.length, 3, `${name}: expected 3 repo links`);
+    for (const inner of repoBlocks) {
+      assert.match(
+        inner,
+        /^\s*<svg\b[^>]*\bclass="ico"[^>]*>[\s\S]*?<\/svg>\s*GitHub ↗\s*$/,
+        `${name}: repo link must render the GitHub icon before "GitHub ↗"`,
+      );
+    }
+  }
+});
+
+test('production project links use the diagonal ↗ arrow', () => {
+  assert.match(sourceCss, /\.proj\s+\.out::after\{content:" ↗"\}/, 'the .out arrow must be " ↗"');
+  assert.doesNotMatch(sourceCss, /content:\s*"\s*→"/, 'the old → arrow must be gone');
+
+  const cssFiles = readdirSync(distUrl('_astro')).filter((entry) => entry.endsWith('.css'));
+  assert.ok(cssFiles.length > 0, 'no built CSS files found');
+  const builtCss = cssFiles.map((entry) => readDist(`_astro/${entry}`)).join('\n');
+  assert.doesNotMatch(builtCss, /→/, 'built CSS must not ship the old → arrow');
+});
+
 test('theme toggle button exists on both pages, localized', () => {
   const esBtn = html.match(/<button\b[^>]*\bid="theme"[^>]*>[^<]*<\/button>/)?.[0] ?? '';
   assert.ok(esBtn, 'ES #theme button is missing');

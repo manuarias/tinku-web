@@ -53,8 +53,12 @@ nav.links a:hover{color:var(--ink);text-decoration:underline}
 h1{font-size:clamp(50px,8.6vw,104px);line-height:.94;letter-spacing:-.03em;font-weight:400;margin:0 0 36px}
 .lead{font-size:clamp(21px,2.4vw,27px);line-height:1.42;max-width:640px;margin:0 0 36px}
 .here{display:flex;gap:8px 22px;flex-wrap:wrap;font-family:var(--sans);font-size:13px;color:var(--muted)}
-.here a{text-decoration:none;border-bottom:1px solid var(--rule)}
+.here .loc{display:inline-flex;align-items:center;gap:6px}
+.here a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;border-bottom:1px solid var(--rule)}
 .here a:hover{border-color:var(--accent)}
+/* Iconos inline (SVG decorativos): mismo tamaño y alineación en hero y links de repos. */
+.ico{width:14px;height:14px;flex:none;display:block}
+.here .loc .ico{color:var(--accent)}
 
 section[id]{scroll-margin-top:24px}
 .sec{display:grid;grid-template-columns:190px 1fr;gap:36px;padding:52px 0 60px;border-bottom:1px solid var(--rule)}
@@ -83,8 +87,8 @@ ul.dash li::before{content:"—";position:absolute;left:0;color:var(--muted)}
 .proj-links{grid-column:2;grid-row:1 / span 2;align-self:center;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .proj .out{font-family:var(--sans);font-size:13px;color:var(--accent);text-decoration:none;white-space:nowrap}
 .proj .out:hover{text-decoration:underline}
-.proj .out::after{content:" →"}
-.proj .repo{font-family:var(--sans);font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.proj .out::after{content:" ↗"}
+.proj .repo{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap}
 .proj .repo:hover{color:var(--ink);text-decoration:underline}
 
 .about p{font-size:18px;line-height:1.64;max-width:620px;margin:0 0 16px}

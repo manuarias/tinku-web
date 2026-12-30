@@ -54,6 +54,12 @@ Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni,
 - [ ] Definir dónde se alojan.
 - [ ] Definir si se linkean o se embeben desde Proyectos.
 
+## Diseño y marca
+
+- [ ] **Navbar sticky**: hoy el header no queda fijo al scrollear; hacerlo sticky con fondo sólido o backdrop y ajustar `scroll-margin-top` para que las anclas no queden tapadas (revisar en mobile).
+- [ ] **Favicon más copado**: hoy es un cuadrado oscuro con "EA" en serif (con `favicon.ico` y `apple-touch-icon.png` derivados); diseñar un mark más propio y regenerar los tres.
+- [ ] **OG image y metas sociales**: ya existe `public/og.png` (1200×630) y las metas sociales completas (v0.2.0); revisar/mejorar el diseño de la OG y validar el preview en WhatsApp, LinkedIn y X.
+
 ## Cabeceras y cache (`_headers`)
 
 - [ ] Cabeceras de seguridad con `_headers` (CSP con hash del script inline del tema).
@@ -67,7 +73,9 @@ Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni,
 
 - [ ] Verificación en Google Search Console (por DNS) cuando se quiera rankear.
 
-## Otras sugerencias menores
+## Otras ideas
 
-- [ ] Revisar el tema tocado en este PR: `theme-color` ya sigue al tema (hecho); falta ver si conviene algo similar para `color-scheme` en `:root`.
+- [ ] `color-scheme` en `:root` para que los controles nativos acompañen el tema activo.
+- [ ] Revisar si suman foto o screenshots de proyectos (hoy el sitio es todo texto).
+- [ ] Revisar WhatsApp como canal de contacto (hoy solo email, GitHub y LinkedIn).
 - [ ] Analytics sigue sin decidir (ver sección más arriba); hasta entonces no se cargan scripts de terceros.

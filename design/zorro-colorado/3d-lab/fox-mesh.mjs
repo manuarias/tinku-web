@@ -526,10 +526,66 @@ for (const s of [1, -1]) {
   addPart(s > 0 ? 'ear-right' : 'ear-left', [0.147 * s, 1.095, 0.016], faces);
 }
 
-// -------------------------------------------------------- COLA EN BOLA (d20)
-// Icosaedro regular apoyado en el suelo, a un costado y algo adelantado:
-// se ve de frente, de 3/4 y de perfil (lado de la cola). Base naranja y punta
-// blanca mirando al frente/adentro.
+// -------------------------------------------------------- COLA: RAÍZ + BOLA
+// Raíz de la cola: segmento facetado que nace en el lomo bajo (detrás, no en
+// el costado de la cadera), rodea la cadera a ras del suelo y entra en la
+// bola. Anillos en rombo (arriba / afuera / abajo / adentro) barridos a lo
+// largo de una polilínea; cada cara se orienta con la dirección radial de su
+// anillo.
+const TAIL_BALL_CENTER = [0.385, 0.160, 0.095]; // el zorro mira a +z; la bola
+                                               // queda al lado de la pata delantera
+{
+  const path = [
+    [0.055, 0.130, -0.235], // dentro del cuerpo (lomo bajo)
+    [0.150, 0.108, -0.298], // asoma por atrás
+    [0.285, 0.084, -0.286], // rodea el rincón trasero de la cadera
+    [0.375, 0.072, -0.200], // costado de la cadera, a ras del suelo
+    [0.412, 0.075, -0.085], // delante de la cadera
+    [0.400, 0.112, 0.034],  // entra en la bola (anillo dentro de la esfera inscrita)
+  ];
+  const radii = [0.044, 0.056, 0.070, 0.080, 0.086, 0.064];
+  const rings = path.map((C, i) => {
+    const prev = path[Math.max(0, i - 1)];
+    const next = path[Math.min(path.length - 1, i + 1)];
+    let tx = next[0] - prev[0], tz = next[2] - prev[2];
+    const tl = Math.hypot(tx, tz) || 1;
+    tx /= tl; tz /= tl;
+    // normal horizontal que apunta lejos del eje del cuerpo (x=0, z=-0.05)
+    let nx = tz, nz = -tx;
+    if (nx * C[0] + nz * (C[2] + 0.05) < 0) { nx = -nx; nz = -nz; }
+    const r = radii[i];
+    return {
+      C,
+      pts: [
+        [C[0], C[1] + r * 0.85, C[2]],                          // arriba
+        [C[0] + nx * r, C[1], C[2] + nz * r],                   // afuera
+        [C[0], Math.max(0.008, C[1] - r * 0.95), C[2]],         // abajo (piso)
+        [C[0] - nx * r, C[1], C[2] - nz * r],                   // adentro
+      ],
+    };
+  });
+  const faces = [];
+  for (let i = 0; i < rings.length - 1; i++) {
+    const A = rings[i], B = rings[i + 1];
+    for (let k = 0; k < 4; k++) {
+      const j = (k + 1) % 4;
+      const dir = add(
+        add(sub(A.pts[k], A.C), sub(A.pts[j], A.C)),
+        add(sub(B.pts[k], B.C), sub(B.pts[j], B.C)),
+      );
+      const mat = k === 2 ? 'deep' : 'coat'; // panza interna en tono profundo
+      faces.push({ mat, dir, pts: [A.pts[k], A.pts[j], B.pts[j], B.pts[k]] });
+    }
+  }
+  // tapas: la primera queda dentro del cuerpo y la última dentro de la bola
+  faces.push({ mat: 'deep', dir: sub(rings[0].C, rings[1].C), pts: rings[0].pts });
+  faces.push({ mat: 'coat', dir: sub(rings[rings.length - 1].C, rings[rings.length - 2].C), pts: rings[rings.length - 1].pts });
+  addPart('tail-root', [0.25, 0.09, -0.15], faces);
+}
+
+// Icosaedro regular apoyado en el suelo, al lado de la pata delantera derecha
+// (del espectador) y algo adelantado; base naranja y punta blanca mirando al
+// frente/adentro.
 {
   const PHI = (1 + Math.sqrt(5)) / 2;
   const raw = [
@@ -544,7 +600,7 @@ for (const s of [1, -1]) {
     [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
   ];
   const R = 0.160;
-  const center = [0.385, R, 0.065];
+  const center = TAIL_BALL_CENTER;
   const rx = 0.28, ry = 0.35;
   const rot = (p) => {
     const [x, y, z] = p;

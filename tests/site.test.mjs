@@ -7,6 +7,7 @@ const readDist = (rel) => readFileSync(distUrl(rel), 'utf8');
 const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const html = readDist('index.html');
+const htmlEn = readDist('en/index.html');
 const translations = JSON.parse(
   readFileSync(new URL('../src/data/translations.json', import.meta.url), 'utf8'),
 );
@@ -16,7 +17,39 @@ const en = translations.en;
 
 const sourceCss = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
 
+const PAGES = [
+  ['index.html', html],
+  ['en/index.html', htmlEn],
+];
+
+const decodeEntities = (value) =>
+  value
+    .replaceAll('&#39;', "'")
+    .replaceAll('&#34;', '"')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+
+const metaContent = (page, key) => {
+  const tag =
+    page.match(new RegExp(`<meta\\b[^>]*\\b(?:property|name)="${escapeRe(key)}"[^>]*>`))?.[0] ?? '';
+  assert.ok(tag, `meta ${key} is missing`);
+  return tag.match(/\bcontent="([^"]*)"/)?.[1] ?? '';
+};
+
+const graphOf = (page) => {
+  const blocks = [...page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  assert.equal(blocks.length, 1, 'expected exactly one JSON-LD block');
+  const data = JSON.parse(blocks[0][1]);
+  const graph = Array.isArray(data['@graph']) ? data['@graph'] : [];
+  assert.ok(graph.length >= 2, 'JSON-LD @graph is missing nodes');
+  return graph;
+};
+
 const EXPECTED_KEYS = [
+  'meta.title',
+  'meta.description',
   'skip',
   'nav.exp',
   'nav.proj',
@@ -44,6 +77,10 @@ const EXPECTED_KEYS = [
   'about.p2',
   'sec.contact',
   'contact.lead',
+  'theme.paper',
+  'theme.night',
+  'theme.toLight',
+  'theme.toDark',
 ];
 
 test('document language, title, canonical and og:image use the expected absolute URLs', () => {
@@ -65,20 +102,66 @@ test('document language, title, canonical and og:image use the expected absolute
 });
 
 test('social metas are complete (og:site_name, og:image size/alt, twitter card)', () => {
-  const meta = (key) => {
-    const tag = html.match(new RegExp(`<meta\\b[^>]*\\b(?:property|name)="${escapeRe(key)}"[^>]*>`))?.[0] ?? '';
-    assert.ok(tag, `meta ${key} is missing`);
-    return tag.match(/\bcontent="([^"]*)"/)?.[1] ?? '';
-  };
+  const meta = (key) => metaContent(html, key);
 
   assert.equal(meta('og:site_name'), 'Emanuel Arias');
   assert.equal(meta('og:image:width'), '1200');
   assert.equal(meta('og:image:height'), '630');
   assert.ok(meta('og:image:alt').trim().length > 0, 'og:image:alt is empty');
+  assert.equal(meta('og:title'), 'Emanuel Arias — Desarrollador de software');
+  assert.equal(meta('og:description'), meta('description'));
+  assert.equal(meta('og:url'), 'https://emanuel.tinku.ar/');
+  assert.equal(meta('og:locale:alternate'), 'en_US');
   assert.equal(meta('twitter:title'), 'Emanuel Arias — Desarrollador de software');
+  assert.equal(meta('twitter:description'), meta('description'));
   assert.ok(meta('twitter:description').trim().length > 0, 'twitter:description is empty');
   assert.equal(meta('twitter:image'), 'https://emanuel.tinku.ar/og.png');
   assert.ok(meta('twitter:image:alt').trim().length > 0, 'twitter:image:alt is empty');
+});
+
+test('English page is built with its own lang, title, description and canonical', () => {
+  assert.ok(existsSync(distUrl('en/index.html')), 'dist/en/index.html is missing');
+  assert.match(htmlEn, /<html\b[^>]*\blang="en"/);
+  assert.match(htmlEn, /<title>Emanuel Arias — Software developer<\/title>/);
+
+  const canonicalTag = htmlEn.match(/<link\b[^>]*\brel="canonical"[^>]*>/)?.[0] ?? '';
+  assert.ok(canonicalTag, 'EN canonical link tag is missing');
+  assert.match(canonicalTag, /\bhref="https:\/\/emanuel\.tinku\.ar\/en\/"/);
+
+  assert.equal(
+    metaContent(htmlEn, 'description'),
+    'Personal site of Emanuel Arias, software developer: over ten years of experience building websites, applications, automations and AI agents.',
+  );
+  assert.equal(metaContent(htmlEn, 'og:title'), 'Emanuel Arias — Software developer');
+  assert.equal(metaContent(htmlEn, 'og:description'), metaContent(htmlEn, 'description'));
+  assert.equal(metaContent(htmlEn, 'og:url'), 'https://emanuel.tinku.ar/en/');
+  assert.equal(metaContent(htmlEn, 'og:image'), 'https://emanuel.tinku.ar/og.png');
+  assert.equal(metaContent(htmlEn, 'og:locale'), 'en_US');
+  assert.equal(metaContent(htmlEn, 'og:locale:alternate'), 'es_AR');
+  assert.equal(metaContent(htmlEn, 'twitter:title'), 'Emanuel Arias — Software developer');
+  assert.equal(metaContent(htmlEn, 'twitter:description'), metaContent(htmlEn, 'description'));
+  assert.equal(metaContent(htmlEn, 'twitter:image'), 'https://emanuel.tinku.ar/og.png');
+  assert.match(htmlEn, /<meta\b[^>]*\bname="theme-color"[^>]*\bcontent="#0d0e10"/);
+  assert.match(htmlEn, /<link\b[^>]*\brel="icon"[^>]*\bhref="\/favicon\.svg"/);
+});
+
+test('both pages link the language alternates with hreflang', () => {
+  const expected = [
+    ['es', 'https://emanuel.tinku.ar/'],
+    ['en', 'https://emanuel.tinku.ar/en/'],
+    ['x-default', 'https://emanuel.tinku.ar/'],
+  ];
+
+  for (const [name, page] of PAGES) {
+    const alternates = [...page.matchAll(/<link\b[^>]*\brel="alternate"[^>]*>/g)].map((m) => m[0]);
+    assert.equal(alternates.length, 3, `${name}: expected 3 hreflang alternates`);
+    for (const [hreflang, href] of expected) {
+      assert.ok(
+        alternates.some((tag) => tag.includes(`hreflang="${hreflang}"`) && tag.includes(`href="${href}"`)),
+        `${name}: missing alternate hreflang="${hreflang}" href="${href}"`,
+      );
+    }
+  }
 });
 
 test('theme-color meta follows the active theme', () => {
@@ -116,26 +199,39 @@ test('robots.txt allows crawling and points to the sitemap', () => {
   assert.ok(robots.endsWith('\n'), 'robots.txt must end with a newline');
 });
 
-test('sitemap.xml lists the site URL', () => {
+test('sitemap.xml lists both language URLs with hreflang alternates', () => {
   assert.ok(existsSync(distUrl('sitemap.xml')), 'dist/sitemap.xml is missing');
   const sitemap = readDist('sitemap.xml');
   assert.match(
     sitemap,
     /<urlset\b[^>]*\bxmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/,
   );
-  assert.match(sitemap, /<loc>https:\/\/emanuel\.tinku\.ar\/<\/loc>/);
-  assert.match(sitemap, /<lastmod>2026-12-29<\/lastmod>/);
+  assert.match(sitemap, /<urlset\b[^>]*\bxmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
+
+  const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
+  assert.equal(urls.length, 2, 'sitemap must list exactly the ES and EN pages');
+
+  for (const loc of ['https://emanuel.tinku.ar/', 'https://emanuel.tinku.ar/en/']) {
+    const entry = urls.find((block) => block.includes(`<loc>${loc}</loc>`));
+    assert.ok(entry, `sitemap is missing <loc>${loc}</loc>`);
+    assert.match(entry, /<lastmod>2026-12-30<\/lastmod>/);
+    for (const [hreflang, href] of [
+      ['es', 'https://emanuel.tinku.ar/'],
+      ['en', 'https://emanuel.tinku.ar/en/'],
+      ['x-default', 'https://emanuel.tinku.ar/'],
+    ]) {
+      assert.ok(
+        entry.includes(
+          `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${href}"/>`,
+        ),
+        `${loc}: missing xhtml:link alternate hreflang="${hreflang}"`,
+      );
+    }
+  }
 });
 
 test('JSON-LD graph describes the Person and WebSite', () => {
-  const blocks = [
-    ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
-  ];
-  assert.equal(blocks.length, 1, 'expected exactly one JSON-LD block');
-
-  const data = JSON.parse(blocks[0][1]);
-  const graph = Array.isArray(data['@graph']) ? data['@graph'] : [];
-  assert.ok(graph.length >= 2, 'JSON-LD @graph is missing nodes');
+  const graph = graphOf(html);
 
   const person = graph.find((node) => node['@type'] === 'Person');
   assert.ok(person, 'JSON-LD is missing a Person node');
@@ -163,6 +259,27 @@ test('JSON-LD graph describes the Person and WebSite', () => {
   assert.equal(site.name, 'Emanuel Arias');
   assert.equal(site.url, 'https://emanuel.tinku.ar/');
   assert.equal(site.inLanguage, 'es');
+});
+
+test('English JSON-LD localizes jobTitle and inLanguage while keeping the same identity', () => {
+  const graph = graphOf(htmlEn);
+
+  const person = graph.find((node) => node['@type'] === 'Person');
+  assert.ok(person, 'EN JSON-LD is missing a Person node');
+  assert.equal(person.name, 'Emanuel Arias');
+  assert.equal(person.jobTitle, 'Software developer');
+  assert.equal(person.url, 'https://emanuel.tinku.ar/');
+  assert.equal(person.image, 'https://emanuel.tinku.ar/og.png');
+  assert.equal(person.email, 'mailto:arias.emanuel@gmail.com');
+  assert.deepEqual(person.sameAs, [
+    'https://github.com/manuarias',
+    'https://www.linkedin.com/in/ariasemanuel',
+  ]);
+
+  const site = graph.find((node) => node['@type'] === 'WebSite');
+  assert.ok(site, 'EN JSON-LD is missing a WebSite node');
+  assert.equal(site.url, 'https://emanuel.tinku.ar/en/');
+  assert.equal(site.inLanguage, 'en');
 });
 
 test('icons are generated and linked in the head', () => {
@@ -203,9 +320,11 @@ test('custom 404 page is built', () => {
   assert.match(page, /rel="stylesheet"|<style/);
 });
 
-test('all main section ids exist', () => {
-  for (const id of ['experiencia', 'proyectos', 'sobre-mi', 'contacto']) {
-    assert.match(html, new RegExp(`\\bid="${id}"`), `missing section #${id}`);
+test('all main section ids exist in both languages', () => {
+  for (const [name, page] of PAGES) {
+    for (const id of ['experiencia', 'proyectos', 'sobre-mi', 'contacto']) {
+      assert.match(page, new RegExp(`\\bid="${id}"`), `${name}: missing section #${id}`);
+    }
   }
 });
 
@@ -250,35 +369,88 @@ test('public GitHub repos are linked from the projects section', () => {
   assert.equal([...html.matchAll(/href="https:\/\/github\.com\/manuarias\//g)].length, 3);
 });
 
-test('theme and language toggle buttons exist', () => {
-  const themeBtn = html.match(/<button\b[^>]*\bid="theme"[^>]*>/)?.[0] ?? '';
-  assert.ok(themeBtn, '#theme button is missing');
-  assert.match(themeBtn, /\btype="button"/);
-  assert.match(themeBtn, /\baria-label="Cambiar al tema claro"/);
-  assert.match(html, /<button\b[^>]*\bid="theme"[^>]*>Papel<\/button>/);
+test('theme toggle button exists on both pages, localized', () => {
+  const esBtn = html.match(/<button\b[^>]*\bid="theme"[^>]*>[^<]*<\/button>/)?.[0] ?? '';
+  assert.ok(esBtn, 'ES #theme button is missing');
+  assert.match(esBtn, /\btype="button"/);
+  assert.match(esBtn, /\baria-label="Cambiar al tema claro"/);
+  assert.match(esBtn, />Papel<\/button>/);
 
-  const langBtn = html.match(/<button\b[^>]*\bid="lang"[^>]*>/)?.[0] ?? '';
-  assert.ok(langBtn, '#lang button is missing');
-  assert.match(langBtn, /\btype="button"/);
-  assert.match(langBtn, /\baria-label="Switch to English"/);
-  assert.match(html, /<button\b[^>]*\bid="lang"[^>]*>EN<\/button>/);
+  const enBtn = htmlEn.match(/<button\b[^>]*\bid="theme"[^>]*>[^<]*<\/button>/)?.[0] ?? '';
+  assert.ok(enBtn, 'EN #theme button is missing');
+  assert.match(enBtn, /\btype="button"/);
+  assert.match(enBtn, /\baria-label="Switch to light theme"/);
+  assert.match(enBtn, />Paper<\/button>/);
 });
 
-test('every data-t key in rendered HTML exists in both dictionaries and the maps match', () => {
+test('language switch is a real link to the other language page', () => {
+  const pillLink = (page, text) =>
+    page.match(new RegExp(`<a\\b[^>]*\\bclass="pill"[^>]*>${text}<\\/a>`))?.[0] ?? '';
+
+  const esSwitch = pillLink(html, 'EN');
+  assert.ok(esSwitch, 'ES page is missing the pill link to English');
+  assert.match(esSwitch, /\bhref="\/en\/"/);
+  assert.match(esSwitch, /\bhreflang="en"/);
+  assert.match(esSwitch, /\blang="en"/);
+  assert.match(esSwitch, /\baria-label="Switch to English"/);
+
+  const enSwitch = pillLink(htmlEn, 'ES');
+  assert.ok(enSwitch, 'EN page is missing the pill link to Spanish');
+  assert.match(enSwitch, /\bhref="\/"/);
+  assert.match(enSwitch, /\bhreflang="es"/);
+  assert.match(enSwitch, /\blang="es"/);
+  assert.match(enSwitch, /\baria-label="Cambiar a español"/);
+
+  for (const [name, page] of PAGES) {
+    assert.doesNotMatch(page, /<button\b[^>]*\bid="lang"[^>]*>/, `${name}: language toggle button must be gone`);
+  }
+});
+
+test('page script no longer swaps the dictionary client-side', () => {
+  const scripts = [
+    ...PAGES.flatMap(([name, page]) =>
+      [...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+        .filter((m) => !/type="application\/ld\+json"/.test(m[0]))
+        .map((m) => ({ name, src: m[1] })),
+    ),
+    ...readdirSync(distUrl('_astro'))
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => ({ name: `_astro/${file}`, src: readDist(`_astro/${file}`) })),
+  ];
+
+  for (const { name, src } of scripts) {
+    assert.doesNotMatch(src, /\bdocumentElement\.lang\b/, `${name}: script still switches document language`);
+    assert.ok(!src.includes('[data-t]'), `${name}: script still swaps data-t text client-side`);
+  }
+
+  for (const [name, page] of PAGES) {
+    assert.ok(!page.includes('data-t='), `${name}: data-t attributes are no longer needed`);
+  }
+});
+
+test('both dictionaries stay in parity and every translation is rendered', () => {
   assert.deepEqual(Object.keys(es).sort(), Object.keys(en).sort(), 'es and en keys differ');
   assert.deepEqual(Object.keys(es).sort(), [...EXPECTED_KEYS].sort(), 'unexpected dictionary keys');
 
-  const renderedKeys = [...html.matchAll(/\bdata-t="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(renderedKeys.length > 0, 'no data-t keys rendered');
-  assert.deepEqual([...new Set(renderedKeys)].sort(), [...EXPECTED_KEYS].sort());
-
-  for (const key of renderedKeys) {
-    assert.ok(Object.hasOwn(es, key), `missing es key ${key}`);
-    assert.ok(Object.hasOwn(en, key), `missing en key ${key}`);
-    assert.equal(typeof es[key], 'string');
-    assert.equal(typeof en[key], 'string');
+  for (const key of EXPECTED_KEYS) {
+    assert.equal(typeof es[key], 'string', `es value for ${key} is not a string`);
+    assert.equal(typeof en[key], 'string', `en value for ${key} is not a string`);
     assert.ok(es[key].trim().length > 0, `empty es value for ${key}`);
     assert.ok(en[key].trim().length > 0, `empty en value for ${key}`);
+  }
+
+  // Las etiquetas del botón de tema viven en el script del cliente; el resto, en el HTML.
+  const bundles = decodeEntities(
+    readdirSync(distUrl('_astro'))
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => readDist(`_astro/${file}`))
+      .join('\n'),
+  );
+  const esPage = `${decodeEntities(html)}\n${bundles}`;
+  const enPage = `${decodeEntities(htmlEn)}\n${bundles}`;
+  for (const key of EXPECTED_KEYS) {
+    assert.ok(esPage.includes(es[key]), `es value for ${key} is not shipped to dist/index.html`);
+    assert.ok(enPage.includes(en[key]), `en value for ${key} is not shipped to dist/en/index.html`);
   }
 });
 
@@ -289,8 +461,9 @@ test('skip link is the first focusable element and targets main', () => {
   const skipTag = html.match(/<a\b[^>]*\bclass="skip"[^>]*>/)?.[0] ?? '';
   assert.ok(skipTag, 'skip link is missing');
   assert.match(skipTag, /\bhref="#contenido"/);
-  assert.match(skipTag, /\bdata-t="skip"/);
   assert.match(html, /<a\b[^>]*\bclass="skip"[^>]*>Saltar al contenido<\/a>/);
+  assert.match(htmlEn, /<a\b[^>]*\bclass="skip"[^>]*\bhref="#contenido"[^>]*>Skip to content<\/a>/);
+  assert.match(htmlEn, /<main\b[^>]*\bid="contenido"[^>]*\btabindex="-1"/);
 
   const mainTag = html.match(/<main\b[^>]*>/)?.[0] ?? '';
   assert.ok(mainTag, 'main element is missing');
@@ -317,24 +490,58 @@ test('color-scheme follows the active theme in CSS', () => {
 });
 
 test('no external resources are loaded', () => {
-  const linkTags = html.match(/<link\b[^>]*>/gi) ?? [];
-  for (const tag of linkTags) {
-    const href = tag.match(/\bhref="([^"]*)"/i)?.[1] ?? '';
-    if (/^https?:\/\//i.test(href)) {
-      const rel = tag.match(/\brel="([^"]*)"/i)?.[1] ?? '';
-      assert.match(
-        rel,
-        /\bcanonical\b/,
-        `external resource link is not allowed: ${tag}`,
-      );
+  for (const [name, page] of PAGES) {
+    const linkTags = page.match(/<link\b[^>]*>/gi) ?? [];
+    for (const tag of linkTags) {
+      const href = tag.match(/\bhref="([^"]*)"/i)?.[1] ?? '';
+      if (/^https?:\/\//i.test(href)) {
+        const rel = tag.match(/\brel="([^"]*)"/i)?.[1] ?? '';
+        assert.match(
+          rel,
+          /\b(?:canonical|alternate)\b/,
+          `${name}: external resource link is not allowed: ${tag}`,
+        );
+      }
     }
+
+    assert.doesNotMatch(page, /<script\b[^>]*\bsrc="https?:\/\//i, `${name}: external script`);
+    assert.doesNotMatch(page, /<img\b[^>]*\bsrc="https?:\/\//i, `${name}: external image`);
+    assert.doesNotMatch(
+      page,
+      /<link\b[^>]*\brel="(?:stylesheet|preload|modulepreload|manifest|icon)"[^>]*\bhref="https?:\/\//i,
+      `${name}: external link resource`,
+    );
+    assert.doesNotMatch(page, /url\(\s*["']?https?:\/\//i, `${name}: external css url()`);
+    assert.doesNotMatch(
+      page,
+      /@import\s+(?:url\()?\s*["']?https?:\/\//i,
+      `${name}: external @import`,
+    );
+  }
+});
+
+test('English page renders the English copy and the same structure', () => {
+  const decoded = decodeEntities(htmlEn);
+
+  assert.ok(decoded.includes('Software developer'), 'English role copy is missing');
+  assert.ok(
+    decoded.includes('I\'ve been working in IT for over ten years'),
+    'English hero lead is missing from dist/en/index.html',
+  );
+  assert.ok(decoded.includes('Got a problem to solve?'), 'English contact lead is missing');
+  assert.ok(decoded.includes('in progress'), 'English project tag is missing');
+  for (const spanish of ['Experiencia', 'Proyectos', 'Sobre mí', 'Contacto', 'en construcción']) {
+    assert.ok(!decoded.includes(spanish), `Spanish copy leaked into the English page: ${spanish}`);
   }
 
-  assert.doesNotMatch(html, /<script\b[^>]*\bsrc="https?:\/\//i);
-  assert.doesNotMatch(html, /<img\b[^>]*\bsrc="https?:\/\//i);
-  assert.doesNotMatch(html, /<link\b[^>]*\brel="(?:stylesheet|preload|modulepreload|manifest|icon)"[^>]*\bhref="https?:\/\//i);
-  assert.doesNotMatch(html, /url\(\s*["']?https?:\/\//i);
-  assert.doesNotMatch(html, /@import\s+(?:url\()?\s*["']?https?:\/\//i);
+  for (const name of ['Ayni', 'Taller de Libros', 'Correla Voz', 'Uber Helper Agent']) {
+    assert.ok(decoded.includes(name), `missing project name ${name} in dist/en/index.html`);
+  }
+  assert.match(htmlEn, /<a\b[^>]*\bhref="mailto:arias\.emanuel@gmail\.com"[^>]*>/);
+  assert.match(htmlEn, /<a\b[^>]*\bhref="#experiencia"[^>]*>Experience<\/a>/);
+  assert.match(htmlEn, /<a\b[^>]*\bhref="#proyectos"[^>]*>Projects<\/a>/);
+  assert.match(htmlEn, /<a\b[^>]*\bhref="#sobre-mi"[^>]*>About<\/a>/);
+  assert.match(htmlEn, /<a\b[^>]*\bhref="#contacto"[^>]*>Contact<\/a>/);
 });
 
 test('default Spanish copy and English translation strings are present', () => {

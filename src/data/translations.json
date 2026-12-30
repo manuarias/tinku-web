@@ -1,5 +1,7 @@
 {
   "es": {
+    "meta.title": "Emanuel Arias — Desarrollador de software",
+    "meta.description": "Sitio personal de Emanuel Arias, desarrollador de software: más de diez años de experiencia, sitios, aplicaciones, automatizaciones y agentes de IA.",
     "skip": "Saltar al contenido",
     "nav.exp": "Experiencia",
     "nav.proj": "Proyectos",
@@ -26,9 +28,15 @@
     "about.p1": "Soy Emanuel, de Tandil. Empecé a trabajar de desarrollador en 2015 y no paré: una fundación, varias empresas de producto y siete años en Mercado Libre. Hoy trabajo por mi cuenta.",
     "about.p2": "Uso Java, Spring Boot, Postgres, Docker y n8n, y las cosas que hago yo también las publico yo: tengo una VM propia con Cloudflare. También construyo mis proyectos personales.",
     "sec.contact": "Contacto",
-    "contact.lead": "¿Tenés un problema que resolver?"
+    "contact.lead": "¿Tenés un problema que resolver?",
+    "theme.paper": "Papel",
+    "theme.night": "Noche",
+    "theme.toLight": "Cambiar al tema claro",
+    "theme.toDark": "Cambiar al tema oscuro"
   },
   "en": {
+    "meta.title": "Emanuel Arias — Software developer",
+    "meta.description": "Personal site of Emanuel Arias, software developer: over ten years of experience building websites, applications, automations and AI agents.",
     "skip": "Skip to content",
     "nav.exp": "Experience",
     "nav.proj": "Projects",
@@ -55,6 +63,10 @@
     "about.p1": "I'm Emanuel, from Tandil, Argentina. I started working as a developer in 2015 and haven't stopped since: a foundation, a few product companies, and seven years at Mercado Libre. Today I work for myself.",
     "about.p2": "I work with Java, Spring Boot, Postgres, Docker and n8n, and I also deploy what I build: I run my own VM with Cloudflare. I build my own projects too.",
     "sec.contact": "Contact",
-    "contact.lead": "Got a problem to solve?"
+    "contact.lead": "Got a problem to solve?",
+    "theme.paper": "Paper",
+    "theme.night": "Night",
+    "theme.toLight": "Switch to light theme",
+    "theme.toDark": "Switch to dark theme"
   }
 }

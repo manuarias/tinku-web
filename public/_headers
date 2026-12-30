@@ -3,7 +3,7 @@
 # el HTML hay que recalcularlos (lo verifica tests/csp.test.mjs).
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-xxXUlffATUGI9MUJJg4YSHS/VibXJJYC7s9Ai++mvMo=' 'sha256-VnC8DEhMlqoRHZwfnI+Nt+63w/0zePWKPdRZ08mh83A=' 'sha256-1tFZgLzc1WFs+U1QSg1++XH2zdVr3AdVXWzX6oMtVwk='; style-src 'self' 'sha256-3En3G2vLZl5F+VwInpAvPhCEnFkHXAFY1N/+CVHa6rM='; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-xxXUlffATUGI9MUJJg4YSHS/VibXJJYC7s9Ai++mvMo=' 'sha256-aUlChKvKB8w1vSQgyEX3QV6YGEy7JldG39SaHJA73pY=' 'sha256-VnC8DEhMlqoRHZwfnI+Nt+63w/0zePWKPdRZ08mh83A=' 'sha256-1tFZgLzc1WFs+U1QSg1++XH2zdVr3AdVXWzX6oMtVwk='; style-src 'self' 'sha256-3En3G2vLZl5F+VwInpAvPhCEnFkHXAFY1N/+CVHa6rM='; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY

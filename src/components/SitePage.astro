@@ -1,0 +1,287 @@
+---
+import '../styles/global.css';
+import translations from '../data/translations.json';
+
+interface Props {
+  lang: 'es' | 'en';
+}
+
+const { lang } = Astro.props;
+const t = translations[lang];
+
+const SITE = 'https://emanuel.tinku.ar';
+const title = t['meta.title'];
+const description = t['meta.description'];
+const canonical = lang === 'es' ? `${SITE}/` : `${SITE}/en/`;
+const ogLocale = lang === 'es' ? 'es_AR' : 'en_US';
+const ogLocaleAlternate = lang === 'es' ? 'en_US' : 'es_AR';
+const ogImage = `${SITE}/og.png`;
+const ogImageAlt =
+  'Portada de emanuel.tinku.ar: Emanuel Arias, desarrollador de software, sobre fondo oscuro';
+
+// El switch de idioma es un link real a la otra versión de la página.
+const switchHref = lang === 'es' ? '/en/' : '/';
+
+// Datos estructurados: solo lo verificable en el sitio (sin métricas ni fechas inventadas).
+const personId = `${SITE}/#person`;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': personId,
+      name: 'Emanuel Arias',
+      jobTitle: t['hero.role'],
+      url: `${SITE}/`,
+      image: ogImage,
+      email: 'mailto:arias.emanuel@gmail.com',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Tandil',
+        addressRegion: 'Buenos Aires',
+        addressCountry: 'AR',
+      },
+      sameAs: ['https://github.com/manuarias', 'https://www.linkedin.com/in/ariasemanuel'],
+      knowsAbout: [
+        'Desarrollo de software',
+        'Java',
+        'Spring Boot',
+        'PostgreSQL',
+        'Docker',
+        'n8n',
+        'Automatizaciones',
+        'Agentes de IA',
+      ],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${canonical}#website`,
+      name: 'Emanuel Arias',
+      url: canonical,
+      inLanguage: lang,
+      publisher: { '@id': personId },
+    },
+  ],
+};
+---
+
+<!doctype html>
+<html lang={lang} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="es" href={`${SITE}/`} />
+    <link rel="alternate" hreflang="en" href={`${SITE}/en/`} />
+    <link rel="alternate" hreflang="x-default" href={`${SITE}/`} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0d0e10" id="theme-color" />
+    <meta property="og:site_name" content="Emanuel Arias" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta property="og:locale" content={ogLocale} />
+    <meta property="og:locale:alternate" content={ogLocaleAlternate} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script is:inline>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          if (stored === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+            var meta = document.getElementById('theme-color');
+            if (meta) meta.setAttribute('content', '#f7f3ea');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body id="top">
+    <a class="skip" href="#contenido">{t['skip']}</a>
+    <div class="wrap">
+      <header class="top">
+        <a class="brand" href="#top">Emanuel Arias</a>
+        <nav class="links" aria-label="Secciones">
+          <a href="#experiencia">{t['nav.exp']}</a>
+          <a href="#proyectos">{t['nav.proj']}</a>
+          <a href="#sobre-mi">{t['nav.about']}</a>
+          <a href="#contacto">{t['nav.contact']}</a>
+          <div class="toggles">
+            <button class="pill" id="theme" type="button" aria-label={t['theme.toLight']}>{t['theme.paper']}</button>
+            {
+              lang === 'es' ? (
+                <a class="pill" href={switchHref} hreflang="en" lang="en" aria-label="Switch to English">EN</a>
+              ) : (
+                <a class="pill" href={switchHref} hreflang="es" lang="es" aria-label="Cambiar a español">ES</a>
+              )
+            }
+          </div>
+        </nav>
+      </header>
+
+      <main id="contenido" tabindex="-1">
+        <section class="hero" aria-label="Presentación">
+          <p class="role">{t['hero.role']}</p>
+          <h1>Emanuel Arias</h1>
+          <p class="lead">{t['hero.lead']}</p>
+          <div class="here">
+            <span>{t['hero.loc']}</span>
+            <a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a>
+            <a href="https://github.com/manuarias" rel="noopener">GitHub</a>
+            <a href="https://www.linkedin.com/in/ariasemanuel" rel="noopener">LinkedIn</a>
+          </div>
+        </section>
+
+        <section class="sec" id="experiencia" aria-labelledby="h-exp">
+          <div class="sec-head"><h2 id="h-exp">{t['sec.exp']}</h2></div>
+          <div>
+            <div class="entry-head">
+              <h3>Mercado Libre</h3>
+              <span class="dates">2018 – 2025</span>
+            </div>
+            <p class="roles">Junior Developer · Software Engineer · Senior Backend Engineer · Project Leader</p>
+            <ul class="dash">
+              <li>{t['exp.b1']}</li>
+              <li>{t['exp.b2']}</li>
+              <li>{t['exp.b3']}</li>
+              <li>{t['exp.b4']}</li>
+            </ul>
+            <div class="rows">
+              <div class="row"><span class="org">EXO CORP</span><span class="what">{t['exp.j1']}</span><span class="dates">2017 – 2018</span></div>
+              <div class="row"><span class="org">Fundación Conocimiento Abierto</span><span class="what">{t['exp.j2']}</span><span class="dates">2016 – 2017</span></div>
+              <div class="row"><span class="org">Administradora de Monederos Electrónicos</span><span class="what">{t['exp.j3']}</span><span class="dates">2015 – 2016</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sec" id="proyectos" aria-labelledby="h-proj">
+          <div class="sec-head"><h2 id="h-proj">{t['sec.proj']}</h2></div>
+          <div>
+            <article class="proj">
+              <h3>Ayni</h3>
+              <div class="proj-links">
+                <a class="out" href="https://ayni.tinku.ar" rel="noopener">ayni.tinku.ar</a>
+              </div>
+              <p>{t['p1']}</p>
+            </article>
+            <article class="proj">
+              <h3>Taller de Libros</h3>
+              <div class="proj-links">
+                <a class="out" href="https://taller-de-libros.tinku.ar" rel="noopener">taller-de-libros.tinku.ar</a>
+                <a
+                  class="repo"
+                  href="https://github.com/manuarias/taller-de-libros"
+                  rel="noopener"
+                  aria-label="Código de Taller de Libros en GitHub"
+                >GitHub ↗</a>
+              </div>
+              <p>{t['p2']}</p>
+            </article>
+            <article class="proj">
+              <h3>Correla Voz</h3>
+              <div class="proj-links">
+                <a class="out" href="https://www.murgacorrelavoz.com.ar/" rel="noopener">murgacorrelavoz.com.ar</a>
+                <a
+                  class="repo"
+                  href="https://github.com/manuarias/Correla-Voz---web"
+                  rel="noopener"
+                  aria-label="Código de Correla Voz en GitHub"
+                >GitHub ↗</a>
+              </div>
+              <p>{t['p3']}</p>
+            </article>
+            <article class="proj">
+              <h3>Uber Helper Agent <span class="tag">{t['p4tag']}</span></h3>
+              <div class="proj-links">
+                <a
+                  class="repo"
+                  href="https://github.com/manuarias/uber_helper_agent"
+                  rel="noopener"
+                  aria-label="Código de Uber Helper Agent en GitHub"
+                >GitHub ↗</a>
+              </div>
+              <p>{t['p4']}</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="sec about" id="sobre-mi" aria-labelledby="h-about">
+          <div class="sec-head"><h2 id="h-about">{t['sec.about']}</h2></div>
+          <div>
+            <p>{t['about.p1']}</p>
+            <p>{t['about.p2']}</p>
+          </div>
+        </section>
+
+        <section class="sec contact" id="contacto" aria-labelledby="h-contact">
+          <div class="sec-head"><h2 id="h-contact">{t['sec.contact']}</h2></div>
+          <div>
+            <p class="big">{t['contact.lead']}</p>
+            <a class="mail" href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a>
+          </div>
+        </section>
+
+        <footer>
+          <span>Emanuel Arias — Tandil, Argentina</span>
+          <span>2026</span>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      import dictionary from '../data/translations.json';
+
+      const lang = document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'es';
+      const t = dictionary[lang];
+      const STORAGE_THEME = 'theme';
+
+      const themeBtn = document.getElementById('theme');
+      const themeColorMeta = document.getElementById('theme-color');
+      const THEME_COLORS = { dark: '#0d0e10', light: '#f7f3ea' } as const;
+
+      let theme: 'dark' | 'light' =
+        document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', theme);
+        themeColorMeta?.setAttribute('content', THEME_COLORS[theme]);
+        if (themeBtn) {
+          themeBtn.textContent = theme === 'dark' ? t['theme.paper'] : t['theme.night'];
+          themeBtn.setAttribute(
+            'aria-label',
+            theme === 'dark' ? t['theme.toLight'] : t['theme.toDark'],
+          );
+        }
+      }
+
+      try {
+        if (localStorage.getItem(STORAGE_THEME) === 'light') theme = 'light';
+        applyTheme();
+      } catch (e) {
+        applyTheme();
+      }
+
+      themeBtn?.addEventListener('click', () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        try {
+          localStorage.setItem(STORAGE_THEME, theme);
+        } catch (e) {}
+      });
+    </script>
+  </body>
+</html>

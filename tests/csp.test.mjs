@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const distUrl = (rel) => new URL(`../dist/${rel}`, import.meta.url);
 const readDist = (rel) => readFileSync(distUrl(rel), 'utf8');
@@ -56,7 +56,12 @@ const cspDirectives = () => {
   return { csp, directives };
 };
 
-const pages = ['index.html', '404.html'].map((name) => ({ name, html: readDist(name) }));
+// Escanea todas las páginas construidas (incluidas las de subdirectorios, como en/index.html).
+const pages = readdirSync(distUrl('.'), { recursive: true })
+  .filter((entry) => entry.endsWith('.html'))
+  .map((name) => name.split('\\').join('/'))
+  .sort()
+  .map((name) => ({ name, html: readDist(name) }));
 
 const inlineBlocks = (html, tag) => {
   const re = new RegExp(`<${tag}(\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g');
@@ -90,6 +95,13 @@ test('CSP base directives are strict', () => {
   assert.deepEqual(directives.get('object-src'), ["'none'"]);
   assert.deepEqual(directives.get('base-uri'), ["'none'"]);
   assert.deepEqual(directives.get('frame-ancestors'), ["'none'"]);
+});
+
+test('every built page is scanned and includes the English page', () => {
+  const names = pages.map((page) => page.name);
+  for (const expected of ['index.html', 'en/index.html', '404.html']) {
+    assert.ok(names.includes(expected), `built page ${expected} was not found in dist/`);
+  }
 });
 
 test('CSP script-src hashes every inline script and forbids unsafe-inline', () => {
@@ -162,6 +174,11 @@ test('built pages load no external resources', () => {
         rel,
         /\b(?:canonical|alternate)\b/,
         `${page.name}: external link resource is not allowed: ${tag}`,
+      );
+      assert.doesNotMatch(
+        tag,
+        /\brel="(?:stylesheet|preload|modulepreload|manifest|icon|apple-touch-icon)"/i,
+        `${page.name}: external asset is not allowed: ${tag}`,
       );
     }
 

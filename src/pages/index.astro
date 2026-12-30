@@ -95,7 +95,8 @@ const jsonLd = {
       })();
     </script>
   </head>
-  <body>
+  <body id="top">
+    <a class="skip" href="#contenido" data-t="skip">{t['skip']}</a>
     <div class="wrap">
       <header class="top">
         <a class="brand" href="#top">Emanuel Arias</a>
@@ -111,7 +112,7 @@ const jsonLd = {
         </nav>
       </header>
 
-      <main id="top">
+      <main id="contenido" tabindex="-1">
         <section class="hero" aria-label="Presentación">
           <p class="role" data-t="hero.role">{t['hero.role']}</p>
           <h1>Emanuel Arias</h1>

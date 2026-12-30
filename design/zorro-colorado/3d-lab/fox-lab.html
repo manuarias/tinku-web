@@ -6,7 +6,7 @@
 <title>Lab zorro 3D · tinku</title>
 <link rel="icon" href="data:,">
 <style>
-/* Lab local del zorro colorado (T5). No se publica: vive en design/.
+/* Lab local del zorro colorado (T5 + T8). No se publica: vive en design/.
    Tokens Noche (oscuro, por defecto) y Papel (claro), como el sitio. */
 :root{
   --bg:#08070f;--ink:#f7efe1;--dim:#a79f96;--act:#ffb24d;--line:#3a2f28;--btn:#17131d;
@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:0 0;border:0;padding
 .escena{width:min(86vw,720px,62svh);aspect-ratio:1;position:relative;cursor:grab;
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .escena.agarrado{cursor:grabbing}
-.escena canvas{display:block;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.escena canvas{display:block;width:100%;height:100%;pointer-events:none}
 .escena[aria-disabled=true]{cursor:default}
 .ayuda{margin:0;color:var(--dim);font-size:14px;text-align:center;max-width:34ch}
 .ayuda kbd{font:inherit;border:1px solid var(--line);border-radius:3px;padding:0 4px;color:var(--ink)}
@@ -45,10 +45,10 @@ button{font:inherit;color:inherit;cursor:pointer;background:0 0;border:0;padding
 <body>
 <main class="lab">
   <div class="escena" id="escena" role="img" tabindex="0"
-    aria-label="Zorro colorado en 3D. Arrastrá para girar; con las flechas también gira; clic o Enter para que salte.">
+    aria-label="Zorro colorado en 3D. Arrastrá para girar; con las flechas también gira; clic o Enter para que bostece.">
     <canvas id="lienzo" aria-hidden="true"></canvas>
   </div>
-  <p class="ayuda" id="ayuda">Arrastrá para girar · <kbd>←</kbd> <kbd>→</kbd> también giran · clic o <kbd>Enter</kbd> para saltar · con el puntero cerca, el zorro te mira</p>
+  <p class="ayuda" id="ayuda">Arrastrá para girar · <kbd>←</kbd> <kbd>→</kbd> también giran · clic o <kbd>Enter</kbd> para que bostece · con el puntero cerca, el zorro te mira</p>
   <button class="tema" id="tema" type="button">Fondo: oscuro</button>
 </main>
 <script type="module" src="./fox-engine.js"></script>

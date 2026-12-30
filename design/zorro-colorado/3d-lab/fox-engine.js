@@ -1,91 +1,74 @@
-// Motor WebGL del zorro colorado, lab tipo collie (T5). Sólo lab: no se publica.
+// Motor WebGL del zorro colorado, lab tipo collie (T5 + T8). Sólo lab: no se publica.
 // Técnica copiada del collie de ram4.dev (ver .lab/collie/vendor/collie.js como
 // referencia): atlas de 40 vistas + malla proxy 3D + deformación por regiones en
 // el vertex shader + lookup de frame en el fragment shader.
+//
+// T8: (a) las regiones salen de PESOS POR VÉRTICE calculados contra las piezas
+// reales de la malla (fox-proxy-mesh.bin v2): la cola no comparte vértice con
+// la cadera; (b) atlas 2× (720×610 por frame, 5760×3050) con muestreo LINEAR;
+// (c) bostezo con mandíbula articulada (peso jaw) e interior de boca pintado en
+// el fragment shader; reemplaza al salto.
 //
 // Espacio de trabajo: q = p * 440 (el atributo `p` normalizado de la malla proxy).
 
 const STEP = (Math.PI * 2) / 40;              // 9° por vista
 const C8 = Math.cos((8 * Math.PI) / 180);     // elevación horneada del atlas
 const S8 = Math.sin((8 * Math.PI) / 180);
-const FW = 360, FH = 305;                     // frame del atlas
-const AW = 2880, AH = 1525;                   // atlas 8×5
+const FW = 720, FH = 610;                     // frame del atlas (2×)
+const AW = 5760, AH = 3050;                   // atlas 8×5
 const QS = 440;
+const JAW_MAX = 0.56;                         // rad de apertura máxima de la mandíbula
 
 const VERT = `
 attribute vec3 p;
-uniform float giro, inclina, salto, sacude, pata, respira, oreja;
+attribute vec4 wA;     // pesos: head, jaw, earL, earR
+attribute vec4 wB;     // pesos: legL, legR, torso, tail
+uniform float giro, inclina, sacude, pata, oreja, respira, bosteza;
 uniform vec3 cabeza;   // x yaw (mirar), y pitch (cabecear), z roll (ladear)
 uniform vec2 cola;     // x amplitud del vaiven, y fase
 varying vec3 q;
-varying float desvio;
+varying float desvio, jawW;
 
 vec2 rotar(vec2 v, float a) {
   float c = cos(a), s = sin(a);
   return vec2(v.x * c + v.y * s, v.y * c - v.x * s);
 }
 
-float distSeg2(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a, ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
-  return length(pa - ba * h);
-}
+// Bisagra de la mandíbula en q (mundo y 0.7422, z 0.185) — ver fox-atlas.json.
+const float HINGE_Y = 60.59;
+const float HINGE_Z = 81.40;
 
 void main() {
   q = p * ${QS.toFixed(1)};
   vec3 v = q;
   desvio = 0.0;
-  float ax = abs(q.x);
+  jawW = wA.y;
 
-  // Regiones en q (ver fox-atlas.json .regions).
-  float testa = smoothstep(20.0, 58.0, q.y);            // cabeza + orejas sobre el cuello (y~28.8)
-  float orejas = smoothstep(168.0, 200.0, q.y) * smoothstep(18.0, 32.0, ax);
-  float pierna = smoothstep(10.0, 34.0, q.z) * smoothstep(16.0, 34.0, ax)
-               * (1.0 - smoothstep(88.0, 104.0, ax)) * (1.0 - smoothstep(-62.0, -20.0, q.y));
-  // Cola (q): una sola pieza continua (ver fox-atlas.json .regions.tail).
-  // Peso = cercania a la polilinea de la cola en planta (x,z), con rampa de
-  // avance desde la base (lomo bajo) hacia la punta bushy, y recorte para que
-  // solo entren las zonas de cola (detras del lomo o fuera de la cadera).
-  vec2 qz = vec2(q.x, q.z);
-  float dCola = distSeg2(qz, vec2(13.2, -93.3), vec2(49.3, -119.7));
-  dCola = min(dCola, distSeg2(qz, vec2(49.3, -119.7), vec2(88.9, -130.2)));
-  dCola = min(dCola, distSeg2(qz, vec2(88.9, -130.2), vec2(127.6, -114.4)));
-  dCola = min(dCola, distSeg2(qz, vec2(127.6, -114.4), vec2(156.2, -80.1)));
-  dCola = min(dCola, distSeg2(qz, vec2(156.2, -80.1), vec2(174.2, -37.8)));
-  dCola = min(dCola, distSeg2(qz, vec2(174.2, -37.8), vec2(185.7, 6.2)));
-  dCola = min(dCola, distSeg2(qz, vec2(185.7, 6.2), vec2(189.2, 44.9)));
-  dCola = min(dCola, distSeg2(qz, vec2(189.2, 44.9), vec2(183.0, 77.4)));
-  dCola = min(dCola, distSeg2(qz, vec2(183.0, 77.4), vec2(169.4, 104.3)));
-  dCola = min(dCola, distSeg2(qz, vec2(169.4, 104.3), vec2(150.5, 141.7)));
-  float sCola = q.x + q.z;   // avance a lo largo de la cola (base -> punta)
-  float zonaCola = max(smoothstep(118.0, 138.0, q.x), 1.0 - smoothstep(-118.0, -92.0, q.z));
-  float colaM = (1.0 - smoothstep(46.0, 86.0, dCola)) * smoothstep(-30.0, 70.0, sCola) * zonaCola
-              * (1.0 - pierna) * (1.0 - testa);
-  float torso = smoothstep(-250.0, -170.0, q.y) * (1.0 - testa) * (1.0 - pierna) * (1.0 - colaM);
+  // 1) Mandíbula (bosteza): gira hacia abajo alrededor de la bisagra (eje x).
+  float angJaw = bosteza * ${JAW_MAX.toFixed(2)} * wA.y;
+  vec2 rj = rotar(vec2(v.z - HINGE_Z, v.y - HINGE_Y), angJaw);
+  v.z = HINGE_Z + rj.x;
+  v.y = HINGE_Y + rj.y;
 
-  // Cola: vaiven en ola que crece hacia la punta (pivote en la base).
-  float vaiven = cola.x * sin(cola.y - sCola * 0.016) * colaM;
-  v.xz = vec2(13.2, -93.3) + rotar(v.xz - vec2(13.2, -93.3), vaiven);
-  v.y += 4.0 * sin(cola.y) * colaM;
-
-  // Respiracion: el pecho sube y la cabeza acompana.
-  v.y += respira * 3.0 * torso + respira * 1.2 * testa;
-  v.z += respira * 2.5 * torso * smoothstep(-40.0, 60.0, q.z);
-
-  // Orejas: parpadeo (flick) alrededor de la base (y~143).
+  // 2) Orejas: parpadeo (flick) alrededor de la base, con peso por lado.
   vec2 pivO = vec2(sign(q.x) * 60.0, 172.0);
-  v.xy = pivO + rotar(v.xy - pivO, oreja * orejas * sign(q.x));
+  float pesoOreja = q.x < 0.0 ? wA.z : wA.w;
+  v.xy = pivO + rotar(v.xy - pivO, oreja * pesoOreja * sign(q.x));
 
-  // Cabeza: ladea, cabecea y gira desde el cuello.
-  v.xy = vec2(0.0, 30.0) + rotar(v.xy - vec2(0.0, 30.0), cabeza.z * testa);
-  v.yz = vec2(30.0, 10.0) + rotar(v.yz - vec2(30.0, 10.0), cabeza.y * testa);
-  v.xz = vec2(0.0, 10.0) + rotar(v.xz - vec2(0.0, 10.0), cabeza.x * testa);
-  desvio += cabeza.x * testa;
+  // 3) Cabeza (peso head): ladea, cabecea y gira desde el cuello.
+  v.xy = vec2(0.0, 30.0) + rotar(v.xy - vec2(0.0, 30.0), cabeza.z * wA.x);
+  v.yz = vec2(30.0, 10.0) + rotar(v.yz - vec2(30.0, 10.0), cabeza.y * wA.x);
+  v.xz = vec2(0.0, 10.0) + rotar(v.xz - vec2(0.0, 10.0), cabeza.x * wA.x);
+  desvio += cabeza.x * wA.x;
 
-  // Dar la pata: la delantera izquierda (q.x < 0, el lado sin cola) dobla la
-  // muneca y levanta la pata al pecho.
-  float pataLado = pierna * (1.0 - smoothstep(-16.0, 0.0, q.x));
-  float pie = pataLado * (1.0 - smoothstep(-205.0, -150.0, q.y));
+  // 4) Respiración: el pecho sube (peso torso) y la cabeza acompaña.
+  float torsoUp = smoothstep(-250.0, -60.0, q.y);
+  v.y += respira * 3.0 * wB.z * torsoUp + respira * 1.2 * wA.x;
+  v.z += respira * 2.5 * wB.z * torsoUp * smoothstep(-40.0, 60.0, q.z);
+
+  // 5) Dar la pata: la delantera izquierda (lado sin cola) dobla la muñeca y
+  // levanta la pata al pecho; peso legL, con la cadera fija.
+  float pie = wB.x * (1.0 - smoothstep(-205.0, -150.0, q.y));
   vec2 muneca = vec2(-185.0, 75.0);
   vec2 giroPata = muneca + rotar(v.yz - muneca, 0.5 * pata);
   giroPata.x += 85.0 * pata;
@@ -93,10 +76,15 @@ void main() {
   v.yz = mix(v.yz, giroPata, pie);
   v.x -= 6.0 * pata * pie;
 
-  // Sacudida: el cuerpo va y viene con las patas plantadas.
-  v.xy = vec2(0.0, -140.0) + rotar(v.xy - vec2(0.0, -140.0), sacude * (1.0 - pierna));
+  // 6) Cola: sólo vértices con peso tail (la cadera/cuerpo queda quieta).
+  float vaiven = cola.x * sin(cola.y - (q.x + q.z) * 0.016) * wB.w;
+  v.xz = vec2(13.2, -93.3) + rotar(v.xz - vec2(13.2, -93.3), vaiven);
+  v.y += 4.0 * sin(cola.y) * wB.w;
 
-  v.y += salto;
+  // 7) Sacudida: el cuerpo va y viene con las patas plantadas.
+  float patas = max(wB.x, wB.y);
+  v.xy = vec2(0.0, -140.0) + rotar(v.xy - vec2(0.0, -140.0), sacude * (1.0 - patas));
+
   float ce = cos(inclina), se = sin(inclina);
   v.xz = rotar(v.xz, giro);
   gl_Position = vec4(v.x / 420.0, (v.y * ce - v.z * se - 24.0) / 420.0, -(v.y * se + v.z * ce) / 900.0, 1.0);
@@ -105,23 +93,24 @@ void main() {
 const FRAG = `
 precision highp float;
 uniform sampler2D atlas;
-uniform float giro, parpado;
+uniform float giro, parpado, bosteza;
 varying vec3 q;
-varying float desvio;
+varying float desvio, jawW;
 
 const float STEP = 0.15707963267948966; // 2π/40
 
-vec4 mirar(float k) {
+vec4 mirarEn(float k, vec3 qq) {
   float t = -k * STEP;
   float c = cos(t), s = sin(t);
-  float x = q.x * c + q.z * s;
-  float z = -q.x * s + q.z * c;
-  float y = q.y * ${C8.toFixed(8)} - z * ${S8.toFixed(8)};
+  float x = qq.x * c + qq.z * s;
+  float z = -qq.x * s + qq.z * c;
+  float y = qq.y * ${C8.toFixed(8)} - z * ${S8.toFixed(8)};
   vec2 uv = vec2((x + 420.0) / 840.0 * ${FW}.0, (380.0 - y) / 712.0 * ${FH}.0);
   if (uv.x < 0.5 || uv.y < 0.5 || uv.x > ${FW - 0.5} || uv.y > ${FH - 0.5}) return vec4(0.0);
   vec2 casilla = vec2(mod(k, 8.0), floor(k / 8.0)) * vec2(${FW}.0, ${FH}.0);
   return texture2D(atlas, (casilla + uv) / vec2(${AW}.0, ${AH}.0));
 }
+vec4 mirar(float k) { return mirarEn(k, q); }
 
 float azar(vec2 px) {
   return fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453123);
@@ -130,7 +119,8 @@ float azar(vec2 px) {
 void main() {
   vec2 px = floor(gl_FragCoord.xy);
   // Frame fraccionario por yaw; se elige un frame puro o una mezcla tramada
-  // (dither) entre los dos vecinos, como el collie.
+  // (dither) entre los dos vecinos, como el collie. A 2× con LINEAR los
+  // granos de la disolución son de 1 px de lienzo: se lee suave.
   float f = mod(-(giro + desvio) / STEP, 40.0);
   float ka = floor(f), kb = mod(ka + 1.0, 40.0);
   float frac = f - ka;
@@ -138,7 +128,7 @@ void main() {
   float k = mezcla <= azar(px) ? ka : kb;
   vec4 m = mirar(k);
   // Fuera de la transición (frame puro) no se rellena con el vecino: así el
-  // reposo coincide texel a texel con la vista horneada.
+  // reposo coincide con la vista horneada.
   if (m.a < 0.5 && frac > 0.02 && frac < 0.98) {
     k = k == ka ? kb : ka;
     m = mirar(k);
@@ -146,9 +136,27 @@ void main() {
   if (m.a < 0.5) discard;
   vec3 col = m.rgb;
 
-  // Parpadeo: se cierra el ojo en espacio de textura (sin textura de parpado).
-  // El parche tapa el hexagono oscuro con el color de su faceta y deja una
-  // linea oscura; sigue al ojo en cualquier yaw (centro de ojo rotado por t).
+  // Bostezo: interior de la boca. Se pinta sobre las caras del proxy con peso
+  // jaw mixto (la costura que se estira entre la cabeza y la mandíbula) dentro
+  // de la franja de la boca en q: fondo marrón vino y lengua rosa abajo/al medio.
+  if (bosteza > 0.01) {
+    float franja = smoothstep(0.02, 0.2, jawW) * (1.0 - smoothstep(0.8, 0.98, jawW));
+    franja *= (1.0 - smoothstep(74.0, 84.0, abs(q.x))) * smoothstep(56.0, 59.5, q.y)
+            * (1.0 - smoothstep(69.5, 73.5, q.y)) * smoothstep(70.0, 88.0, q.z);
+    if (franja > 0.01) {
+      vec3 fondo = vec3(0.20, 0.085, 0.065);
+      vec3 lengua = vec3(0.84, 0.44, 0.42);
+      float baja = 1.0 - smoothstep(64.0, 68.0, q.y);
+      float medio = 1.0 - smoothstep(30.0, 44.0, abs(q.x));
+      vec3 boca = mix(fondo, lengua, baja * medio);
+      boca *= 0.82 + 0.18 * smoothstep(58.0, 63.0, q.y);
+      col = mix(col, boca, clamp(bosteza * franja, 0.0, 1.0));
+    }
+  }
+
+  // Parpadeo: se cierra el ojo en espacio de textura (sin textura de párpado).
+  // El parche tapa el hexágono oscuro con el color de su faceta y deja una
+  // línea oscura; sigue al ojo en cualquier yaw (centro de ojo rotado por t).
   if (parpado > 0.5) {
     float t = -k * STEP;
     float c = cos(t), s = sin(t);
@@ -163,7 +171,12 @@ void main() {
       if (ez > 30.0) {
         vec2 d = vec2(vx - ex, vy - ey);
         if (d.x * d.x / 289.0 + d.y * d.y / 324.0 < 1.0) {
-          col = vec3(0.965, 0.545, 0.176);
+          // color del pelaje al lado del ojo (muestreado en el mismo frame, corrido
+          // hacia el centro de la cara y un poco hacia arriba), así el parche no
+          // se nota como un disco plano sobre la faceta sombreada
+          vec3 qFur = q + vec3(-ex * 0.62 * c, 13.0 / ${C8.toFixed(8)}, -ex * 0.62 * s);
+          vec4 mf = mirarEn(k, qFur);
+          col = mf.a > 0.5 ? mf.rgb : vec3(0.965, 0.545, 0.176);
           if (abs(d.x) < 15.0 && abs(d.y - (0.008 * d.x * d.x - 2.0)) < 2.1)
             col = vec3(0.259, 0.149, 0.086);
         }
@@ -181,17 +194,20 @@ const estado = {
   arrastrando: false,
   movido: 0,
   t: 0,             // tiempo de animación (s)
-  saltoVel: 0,
 };
 
 // Pose de marioneta: la escriben los gestos y se pasa como uniforms.
 const pose = {
-  salto: 0, sacude: 0, pata: 0, oreja: 0, respira: 0, parpado: 0,
+  bosteza: 0, sacude: 0, pata: 0, oreja: 0, respira: 0, parpado: 0,
   cabeza: [0, 0, 0],   // yaw, pitch, roll
   cola: [0, 0],        // amplitud, fase
 };
 let puntero = null;   // { x, y, hasta }
 let parpadeoEn = 1.6 + Math.random() * 3;   // cuenta atrás del parpadeo
+
+// Bostezo: abre ~0.3 s, sostiene, cierra (reemplaza al salto).
+const BOSTEZO = { abre: 0.30, sostiene: 0.62, cierra: 1.30 };
+let bostezoT = -1;    // tiempo desde el inicio (-1 = inactivo)
 
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 let gl, prog, canvas, escena, u;
@@ -230,25 +246,37 @@ function iniciarGL({ img, bin }) {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
   gl.useProgram(prog);
-  u = Object.fromEntries(['giro', 'inclina', 'atlas', 'salto', 'sacude', 'pata', 'oreja', 'respira', 'parpado', 'cabeza', 'cola'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+  u = Object.fromEntries(['giro', 'inclina', 'atlas', 'bosteza', 'sacude', 'pata', 'oreja', 'respira', 'parpado', 'cabeza', 'cola'].map((n) => [n, gl.getUniformLocation(prog, n)]));
 
-  // Malla proxy: u16 nv, u16 nidx; int16 nv*3 normalizado; u16 índices.
+  // Malla proxy v2: u16 nv, u16 nidx, u16 nch(8), u16 res; int16 nv*3 (p*32767);
+  // uint8 nv*8 (pesos); u16 nidx (índices).
   const dv = new DataView(bin);
-  const nv = dv.getUint16(0, true), ni = dv.getUint16(2, true);
+  const nv = dv.getUint16(0, true), ni = dv.getUint16(2, true), nch = dv.getUint16(4, true);
+  if (nch !== 8) throw new Error('proxy sin pesos v2 (nch=' + nch + ')');
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Int16Array(bin, 4, nv * 3), gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, new Int16Array(bin, 8, nv * 3), gl.STATIC_DRAW);
   const ap = gl.getAttribLocation(prog, 'p');
   gl.enableVertexAttribArray(ap);
   gl.vertexAttribPointer(ap, 3, gl.SHORT, true, 0, 0);
+  const wOff = 8 + nv * 6;
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(bin, wOff, nv * 8), gl.STATIC_DRAW);
+  const aA = gl.getAttribLocation(prog, 'wA');
+  gl.enableVertexAttribArray(aA);
+  gl.vertexAttribPointer(aA, 4, gl.UNSIGNED_BYTE, true, 8, 0);
+  const aB = gl.getAttribLocation(prog, 'wB');
+  gl.enableVertexAttribArray(aB);
+  gl.vertexAttribPointer(aB, 4, gl.UNSIGNED_BYTE, true, 8, 4);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bin, 4 + nv * 6, ni), gl.STATIC_DRAW);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bin, wOff + nv * 8, ni), gl.STATIC_DRAW);
   prog.nidx = ni;
 
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  // Muestreo suave (T8/S8): atlas 2× con LINEAR; la máscara sigue siendo alfa.
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -262,7 +290,7 @@ function iniciarGL({ img, bin }) {
   medir();
 }
 
-// Lienzo cuadrado de 360*q píxeles (múltiplo entero del frame para NEAREST nítido).
+// Lienzo cuadrado: múltiplo entero de 720 px (frame del atlas 2×).
 function medir() {
   if (!listo) return;
   const r = escena.getBoundingClientRect();
@@ -281,7 +309,7 @@ function dibujar() {
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.uniform1f(u.giro, estado.giro);
   gl.uniform1f(u.inclina, estado.inclina);
-  gl.uniform1f(u.salto, pose.salto);
+  gl.uniform1f(u.bosteza, pose.bosteza);
   gl.uniform1f(u.sacude, pose.sacude);
   gl.uniform1f(u.pata, pose.pata);
   gl.uniform1f(u.oreja, pose.oreja);
@@ -312,23 +340,31 @@ function paso(dt) {
 }
 
 // Gestos de reposo (máquina de estados como la del collie): cada uno dura lo
-// suyo y se encadena en ciclo. Con el puntero, el arrastre o un salto activos
-// el gesto baja a 'menea' (sólo cola) y la cabeza sigue al puntero.
+// suyo y se encadena en ciclo. Con el puntero o el arrastre activos el gesto
+// baja a 'menea' (sólo cola) y la cabeza sigue al puntero.
 const GESTOS = [
   ['menea', 2.6], ['mira', 2.4], ['nada', 1.3], ['ladea', 1.9], ['menea', 2.2],
   ['sacude', 0.9], ['parpadeo', 1.2], ['menea', 2.4], ['mira', 2.2], ['ladea', 1.7],
-  ['nada', 1.2], ['mira', 2.4], ['pata', 2.2], ['menea', 2.0], ['salto', 1.8], ['nada', 1.4],
+  ['nada', 1.2], ['mira', 2.4], ['pata', 2.2], ['menea', 2.0], ['bosteza', 2.6], ['nada', 1.4],
 ];
 let gIdx = 0, gT = 0;
 
-// Marioneta: salto, respiración, parpadeo, mirada y gestos de reposo.
+// Marioneta: bostezo, respiración, parpadeo, mirada y gestos de reposo.
 function animar(dt) {
-  if (estado.saltoVel || pose.salto > 0) {
-    pose.salto += estado.saltoVel * dt;
-    estado.saltoVel -= 1500 * dt;
-    if (pose.salto <= 0) { pose.salto = 0; estado.saltoVel = 0; }
-  }
   pose.respira = Math.sin(estado.t * 1.7);
+
+  // Bostezo: abre ~0.3 s, sostiene, cierra.
+  if (bostezoT >= 0) {
+    bostezoT += dt;
+    const t = bostezoT;
+    const env = t < BOSTEZO.abre ? t / BOSTEZO.abre
+      : t < BOSTEZO.sostiene ? 1
+      : Math.max(0, 1 - (t - BOSTEZO.sostiene) / (BOSTEZO.cierra - BOSTEZO.sostiene));
+    pose.bosteza = env * env * (3 - 2 * env);
+    if (t >= BOSTEZO.cierra) { bostezoT = -1; pose.bosteza = 0; }
+  } else {
+    pose.bosteza = 0;
+  }
 
   // Avance del ciclo de gestos.
   gT += dt;
@@ -336,18 +372,19 @@ function animar(dt) {
     gIdx = (gIdx + 1) % GESTOS.length;
     gT = 0;
     if (GESTOS[gIdx][0] === 'parpadeo') parpadeoEn = 0.08;
-    if (GESTOS[gIdx][0] === 'salto') saltar();
+    if (GESTOS[gIdx][0] === 'bosteza') bostezar();
   }
   const punteroActivo = !!(puntero && performance.now() < puntero.hasta);
-  const ocupado = punteroActivo || estado.arrastrando || pose.salto > 0;
+  const ocupado = punteroActivo || estado.arrastrando;
   const nombre = ocupado ? 'menea' : GESTOS[gIdx][0];
   const d = gT / (ocupado ? 1 : GESTOS[gIdx][1]);
   const env = ocupado ? 1 : Math.min(1, Math.max(0, Math.min(d / 0.3, (1 - d) / 0.25)));
 
-  // Parpadeo automático.
+  // Parpadeo automático (y entrecerrado durante el bostezo).
   parpadeoEn -= dt;
   if (parpadeoEn < -0.13) parpadeoEn = 1.6 + Math.random() * 3.2;
-  pose.parpado = acerca(pose.parpado, parpadeoEn < 0 ? 1 : 0, dt, 34);
+  const parpadea = parpadeoEn < 0 || pose.bosteza > 0.45;
+  pose.parpado = acerca(pose.parpado, parpadea ? 1 : 0, dt, 34);
 
   // Cabeza: reposo, gesto (mirar / ladear) y seguimiento del puntero.
   let yaw = Math.sin(estado.t * 0.9) * 0.06;
@@ -384,10 +421,11 @@ function animar(dt) {
   pose.cola[1] += dt * (6 + 13 * p);
 }
 
-function saltar() {
-  // En el aire no se reinicia el salto (20 q = bien despegado del piso).
-  if (quieto.matches || pose.salto > 20) return;
-  estado.saltoVel = 430;
+// Bostezo (reemplaza al salto): clic o Enter. En movimiento reducido no corre.
+function bostezar() {
+  if (quieto.matches) return;
+  if (bostezoT >= 0 && bostezoT < BOSTEZO.cierra * 0.55) return;
+  bostezoT = 0;
   pedir();
 }
 
@@ -469,8 +507,8 @@ function entrada() {
   });
 }
 
-// Salto y gestos llegan en S3/S4; por ahora el clic sólo despierta el bucle.
-let gestoDeClick = () => saltar();
+// El clic / Enter dispara el bostezo.
+let gestoDeClick = () => bostezar();
 
 // API de verificación del lab: fija estado y lee píxeles del lienzo.
 function leer() {
@@ -506,7 +544,7 @@ window.zorro = {
     dibujar();
   },
   resumen() { return resumen(); },
-  saltar,
+  bostezar,
   // Avanza la simulación a mano (sin rAF) para pruebas deterministas.
   paso(dt) { paso(dt); dibujar(); },
 };

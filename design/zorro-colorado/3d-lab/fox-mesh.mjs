@@ -18,6 +18,8 @@ export const PALETTE_HEX = {
   cream: '#f7efe1',  // --fox-cream
   brown: '#824a28',  // --fox-brown
   dark: '#4a2c1b',   // --fox-dark
+  mouth: '#3a1a12',  // interior de la boca (marrón vino, oculto con la boca cerrada)
+  tongue: '#d9736e', // lengua (rosa)
 };
 
 function hexToRgb01(hex) {
@@ -398,9 +400,19 @@ const H = {
     faces.push({ mat: backMat(i), pts: [H.b[i], H.w[j], H.w[i]] });
   }
 
-  // límite blanco -> mandíbula: mejillas en punta, hocico y mentón (crema)
-  faces.push({ mat: 'cream', pts: [H.w[0], H.w[1], H.j[0]] });
-  faces.push({ mat: 'cream', pts: [H.w[1], H.j[1], H.j[0]] });
+  // Boca: línea de labios a LIP_Y sobre las aristas del frente del hocico.
+  // El frente blanco (i=0 e i=7) se parte en labio superior (cabeza) y
+  // mandíbula móvil (jaw) sin cambiar la superficie cerrada: los cortes son
+  // coplanares con los triángulos originales.
+  const LIP_Y = 0.750;
+  const enY = (a, b, y) => lerp3(a, b, (y - a[1]) / (b[1] - a[1]));
+  const Pc = enY(H.w[0], H.j[0], LIP_Y);       // centro del labio
+  const Pd = enY(H.w[1], H.j[0], LIP_Y);       // sobre la diagonal w1-j0 (der.)
+  const Pe = enY(H.w[1], H.j[1], LIP_Y);       // comisura derecha
+  const Pd7 = enY(H.w[0], H.j[7], LIP_Y);      // sobre la diagonal w0-j7 (izq.)
+  const Pe7 = enY(H.w[7], H.j[7], LIP_Y);      // comisura izquierda
+
+  // límite blanco -> mandíbula: mejillas en punta (crema)
   faces.push({ mat: 'cream', pts: [H.w[1], H.w[2], H.j[1]] });
   faces.push({ mat: 'cream', pts: [H.w[2], H.j[2], H.j[1]] });
   faces.push({ mat: 'cream', pts: [H.w[2], H.w[3], H.j[2]] });
@@ -413,8 +425,13 @@ const H = {
   faces.push({ mat: 'cream', pts: [H.w[6], H.j[6], H.j[5]] });
   faces.push({ mat: 'cream', pts: [H.w[6], H.w[7], H.j[6]] });
   faces.push({ mat: 'cream', pts: [H.w[7], H.j[7], H.j[6]] });
-  faces.push({ mat: 'cream', pts: [H.w[7], H.w[0], H.j[7]] });
-  faces.push({ mat: 'cream', pts: [H.w[0], H.j[0], H.j[7]] });
+  // frente del hocico: labio superior (queda en la cabeza; el inferior va a jaw)
+  faces.push({ mat: 'cream', pts: [H.w[0], H.w[1], Pd] });
+  faces.push({ mat: 'cream', pts: [H.w[0], Pd, Pc] });
+  faces.push({ mat: 'cream', pts: [H.w[1], Pd, Pe] });
+  faces.push({ mat: 'cream', pts: [H.w[7], H.w[0], Pd7] });
+  faces.push({ mat: 'cream', pts: [H.w[7], Pd7, Pe7] });
+  faces.push({ mat: 'cream', pts: [H.w[0], Pc, Pd7] });
 
   // tapas superior e inferior
   const tc = [0, 1.100, -0.015], jc = [0, 0.686, -0.010];
@@ -424,6 +441,62 @@ const H = {
     faces.push({ mat: 'cream', pts: [jc, H.j[i], H.j[j]] });
   }
   addPart('head', [0, 0.86, 0.05], faces);
+}
+
+// ---------------------------------------------------- MANDÍBULA Y BOCA
+// Mandíbula inferior articulada: el mentón blanco (cara externa, coplanar con
+// el hocico), el piso de la boca y la lengua; el paladar (`mouth`) queda fijo
+// en la cabeza. Cerrada, la boca es invisible (todo el interior está dentro de
+// la cabeza y las caras externas coinciden con el hocico original). La bisagra
+// es un eje paralelo a x en (y, z) = (0.7422, 0.185).
+const JAW = { hingeY: 0.7422, hingeZ: 0.185, lipY: 0.750 };
+{
+  const LIP_Y = JAW.lipY;
+  const enY = (a, b, y) => lerp3(a, b, (y - a[1]) / (b[1] - a[1]));
+  const Pc = enY(H.w[0], H.j[0], LIP_Y);
+  const Pd = enY(H.w[1], H.j[0], LIP_Y);
+  const Pe = enY(H.w[1], H.j[1], LIP_Y);
+  const Pd7 = enY(H.w[0], H.j[7], LIP_Y);
+  const Pe7 = enY(H.w[7], H.j[7], LIP_Y);
+  const YT = JAW.hingeY;
+  // fondo de la garganta sobre el eje de la bisagra (no se mueve al abrir)
+  const Tc = [0.000, YT, 0.196];
+  const Td = [0.095, YT, 0.180];
+  const Td7 = [-0.095, YT, 0.180];
+  const Te = [0.150, YT, 0.160];
+  const Te7 = [-0.150, YT, 0.160];
+  const dirAbajo = [0, -1, -0.15];  // paladar: mira hacia la cavidad
+  const dirArriba = [0, 1, 0.15];   // piso y lengua: miran hacia la cavidad
+  const dirFrente = [0, -0.4, 0.92]; // cara externa del mentón
+  // El borde delantero de la cavidad se hunde 7% hacia la garganta: así queda
+  // estrictamente dentro del hocico cerrado (sin z-fight con la cara externa).
+  const nud = (P, T) => lerp3(P, T, 0.07);
+  const quads = [
+    [nud(Pc, Tc), nud(Pd, Td), Td, Tc],
+    [nud(Pd, Td), nud(Pe, Te), Te, Td],
+    [nud(Pc, Tc), Tc, Td7, nud(Pd7, Td7)],
+    [nud(Pd7, Td7), Td7, Te7, nud(Pe7, Te7)],
+  ];
+  // paladar (fijo en la cabeza)
+  addPart('mouth', [0, 0.72, 0.24], quads.map((q) => ({ mat: 'mouth', dir: dirAbajo, pts: q })));
+  // mandíbula: mentón blanco + piso de la boca
+  const jawFaces = [
+    { mat: 'cream', dir: dirFrente, pts: [Pc, Pd, H.j[0]] },
+    { mat: 'cream', dir: dirFrente, pts: [Pe, H.j[1], H.j[0]] },
+    { mat: 'cream', dir: dirFrente, pts: [Pe, H.j[0], Pd] },
+    { mat: 'cream', dir: dirFrente, pts: [Pe7, H.j[7], Pd7] },
+    { mat: 'cream', dir: dirFrente, pts: [Pc, H.j[0], H.j[7]] },
+    { mat: 'cream', dir: dirFrente, pts: [Pc, H.j[7], Pd7] },
+  ];
+  for (const q of quads) jawFaces.push({ mat: 'mouth', dir: dirArriba, pts: q });
+  addPart('jaw', [0, 0.735, 0.22], jawFaces);
+  // lengua: parche rosa sobre el piso de la boca (viaja con la mandíbula)
+  addPart('tongue', [0, 0.73, 0.25], [
+    { mat: 'tongue', dir: dirArriba, pts: [
+      [-0.042, 0.7528, 0.290], [0.042, 0.7528, 0.290],
+      [0.038, 0.7468, 0.228], [-0.038, 0.7468, 0.228],
+    ] },
+  ]);
 }
 
 // ---------------------------------------------------- BLOQUE DE NARIZ
@@ -607,6 +680,12 @@ export const FOX = {
   materials: Object.fromEntries(Object.entries(PALETTE_HEX).map(([k, v]) => [k, hexToRgb01(v)])),
   parts,
   // Datos de la cola (mundo) para regiones del rig/atlas (fox-atlas.json).
+  jaw: {
+    hingeWorld: [0, JAW.hingeY, JAW.hingeZ],
+    lipY: JAW.lipY,
+    parts: ['jaw', 'tongue'],
+    maxAngleRad: 0.56,
+  },
   tail: {
     pathWorld: TAIL_PATH,
     radiiWorld: TAIL_RADII,

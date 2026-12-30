@@ -50,18 +50,22 @@ function decodePNG(file) {
   return { w, h, ch, data: out };
 }
 
-// --------------------------------------------------------- proxy .bin (collie)
+// ------------------------------------- proxy .bin v2 (posiciones + pesos + índices)
 function decodeProxyBin(file) {
   const buf = readFileSync(file);
   const nv = buf.readUInt16LE(0);
   const nidx = buf.readUInt16LE(2);
-  const expected = 4 + nv * 6 + nidx * 2;
+  const nch = buf.readUInt16LE(4);
+  const expected = 8 + nv * 6 + nv * nch + nidx * 2;
   if (buf.length !== expected) throw new Error(`tamaño .bin inesperado: ${buf.length} != ${expected}`);
   const q = new Float64Array(nv * 3);
-  for (let i = 0; i < nv * 3; i++) q[i] = (buf.readInt16LE(4 + i * 2) / 32767) * 440; // p*440 = q
+  for (let i = 0; i < nv * 3; i++) q[i] = (buf.readInt16LE(8 + i * 2) / 32767) * 440; // p*440 = q
+  const wOff = 8 + nv * 6;
+  const weights = new Uint8Array(nv * nch);
+  for (let i = 0; i < nv * nch; i++) weights[i] = buf.readUInt8(wOff + i);
   const idx = new Uint16Array(nidx);
-  for (let i = 0; i < nidx; i++) idx[i] = buf.readUInt16LE(4 + nv * 6 + i * 2);
-  return { nv, nidx, q, idx };
+  for (let i = 0; i < nidx; i++) idx[i] = buf.readUInt16LE(wOff + nv * nch + i * 2);
+  return { nv, nidx, nch, q, weights, idx };
 }
 
 // ---------------------------------------------------- rasterizado de cobertura
@@ -138,9 +142,9 @@ function darkCentroid(atlas, k) {
       if (atlas.data[o + 3] < 128) continue;
       const r = atlas.data[o] / 255, g = atlas.data[o + 1] / 255, b = atlas.data[o + 2] / 255;
       // materiales oscuros de la cara (nariz/ojos #4a2c1b): máx < 0.42, sólo en
-      // la franja de la cabeza (rows 60..200): la cola tiene facetas propias en
-      // sombra (rows > 200) que no son la nariz.
-      if (y < 60 || y > 200) continue;
+      // la franja de la cabeza (19.7%..65.6% de la altura del frame): la cola
+      // tiene facetas propias en sombra (más abajo) que no son la nariz.
+      if (y < FRAME_H * 0.197 || y > FRAME_H * 0.656) continue;
       if (Math.max(r, g, b) < 0.42 && r < 0.5) { sx += x + 0.5; sy += y + 0.5; n++; }
     }
   }
@@ -207,8 +211,8 @@ function main() {
     `${atlas.w}x${atlas.h} canales=${atlas.ch}`);
   assert('fox-atlas.json coincide con el PNG', meta.atlasSize[0] === atlas.w && meta.atlasSize[1] === atlas.h && meta.frame.w === FRAME_W && meta.frame.h === FRAME_H && meta.yawCount === YAW_COUNT,
     `atlasSize=${meta.atlasSize.join('x')} frame=${meta.frame.w}x${meta.frame.h} yawCount=${meta.yawCount} step=${YAW_STEP_DEG}°`);
-  assert('proxy .bin coincide con su metadata', proxy.nv === pmeta.vertexCount && proxy.nidx === pmeta.indexCount && pmeta.triangleCount === proxy.nidx / 3,
-    `${proxy.nv} vértices, ${proxy.nidx} índices (${proxy.nidx / 3} triángulos)`);
+  assert('proxy .bin coincide con su metadata', proxy.nv === pmeta.vertexCount && proxy.nidx === pmeta.indexCount && pmeta.triangleCount === proxy.nidx / 3 && proxy.nch === 8 && pmeta.weightChannels.length === 8,
+    `${proxy.nv} vértices, ${proxy.nidx} índices (${proxy.nidx / 3} triángulos), ${proxy.nch} canales de peso`);
   assert('proxy dentro del rango p normalizado', pmeta.boundsP.min.every((v) => v >= -1) && pmeta.boundsP.max.every((v) => v <= 1),
     `p x ${pmeta.boundsP.min[0]}..${pmeta.boundsP.max[0]} y ${pmeta.boundsP.min[1]}..${pmeta.boundsP.max[1]} z ${pmeta.boundsP.min[2]}..${pmeta.boundsP.max[2]}`);
 

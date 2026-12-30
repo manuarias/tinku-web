@@ -29,7 +29,7 @@ const compararFrame = (k) => ch.evalJs(`(async () => {
   window.zorro.fijar({ giro: -${k} * STEP });
   const c = document.getElementById('lienzo');
   const gl = c.getContext('webgl');
-  const lado = c.width, k2 = lado / 360;
+  const lado = c.width;
   const px = new Uint8Array(lado * lado * 4);
   gl.readPixels(0, 0, lado, lado, gl.RGBA, gl.UNSIGNED_BYTE, px);
   const bmp = await createImageBitmap(await (await fetch('./renders/atlas/fox-atlas.png')).blob());
@@ -37,21 +37,23 @@ const compararFrame = (k) => ch.evalJs(`(async () => {
   const octx = oc.getContext('2d');
   octx.drawImage(bmp, 0, 0);
   const ad = octx.getImageData(0, 0, bmp.width, bmp.height).data;
-  const cx = (${k} % 8) * 360, cy = Math.floor(${k} / 8) * 305;
+  const FW = 720, FH = 610;
+  const cx = (${k} % 8) * FW, cy = Math.floor(${k} / 8) * FH;
   let opacos = 0, coincide = 0, colorDif = 0, soloCanvas = 0, soloAtlas = 0;
-  for (let row = 0; row < 360; row++) {
-    const j = lado - 1 - row * k2;
-    const Y = 24 + 420 * (1 - 2 * (lado - 0.5 - j) / lado);
-    const fr = Math.floor((380 - Y) * 305 / 712); // texel NEAREST = floor(uv)
-    if (fr < 0 || fr > 304) continue;
-    for (let col = 0; col < 360; col++) {
-      const si = (j * lado + col * k2) * 4;
-      const bi = ((cy + fr) * bmp.width + cx + col) * 4;
+  for (let row = 0; row < lado; row++) {
+    const j = lado - 1 - row;
+    const Y = 24 + 420 * (2 * (j + 0.5) / lado - 1);
+    const fr = Math.floor((380 - Y) * FH / 712);
+    if (fr < 0 || fr > FH - 1) continue;
+    for (let col = 0; col < lado; col++) {
+      const fx = Math.floor((col + 0.5) * FW / lado);
+      const si = (j * lado + col) * 4;
+      const bi = ((cy + fr) * bmp.width + cx + fx) * 4;
       const oc_ = px[si + 3] > 127, ob = ad[bi + 3] > 127;
       if (oc_) opacos++;
       if (oc_ && ob) {
         const d = Math.abs(px[si] - ad[bi]) + Math.abs(px[si + 1] - ad[bi + 1]) + Math.abs(px[si + 2] - ad[bi + 2]);
-        d <= 4 ? coincide++ : colorDif++;
+        d <= 6 ? coincide++ : colorDif++;
       } else if (oc_) soloCanvas++; else if (ob) soloAtlas++;
     }
   }
@@ -95,6 +97,14 @@ const etapas = {
       ok(r.borde === 0, `yaw ${deg}° sin recorte del proxy (borde=${r.borde})`);
       log.push('captura ' + (await ch.captura(`s2-yaw-${String(deg).padStart(3, '0')}`)));
     }
+    // Transición de yaw a medio paso (frame 2.5): disolución tramada entre
+    // frames vecinos a 2× (sin pixelado); se captura para revisarla a ojo.
+    await ch.evalJs(`window.zorro.fijar({ giro: -(2.5) * Math.PI * 2 / 40 }), 1`);
+    const mitad = await ch.evalJs('window.zorro.resumen()');
+    log.push('captura ' + (await ch.captura('s2-transicion')));
+    ok(mitad.cobertura > 0 && mitad.borde === 0, `transición de medio paso coherente (${mitad.cobertura} px, borde=${mitad.borde})`);
+    await ch.evalJs('window.zorro.fijar({ giro: 0 }), 1');
+
     // Flechas: con movimiento reducido giran de a un paso.
     await ch.evalJs(`document.getElementById('escena').focus(), window.zorro.fijar({ giro: 0 }), 1`);
     await ch.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
@@ -158,11 +168,11 @@ const etapas = {
       cola: { cola: [0.22, 2.0] },
       oreja: { oreja: 0.2 },
       sacude: { sacude: 0.15 },
-      salto: { salto: 60 },
+      bosteza: { bosteza: 1 },
       respira: { respira: 1 },
     };
     for (const [nombre, patch] of Object.entries(poses)) {
-      await ch.evalJs(`(window.zorro.fijarPose(${JSON.stringify({ pata: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], oreja: 0, sacude: 0, salto: 0, respira: 0 })}), window.zorro.fijarPose(${JSON.stringify(patch)}), 1)`);
+      await ch.evalJs(`(window.zorro.fijarPose(${JSON.stringify({ pata: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], oreja: 0, sacude: 0, bosteza: 0, respira: 0 })}), window.zorro.fijarPose(${JSON.stringify(patch)}), 1)`);
       const r = await ch.evalJs('window.zorro.resumen()');
       const frac = r.cobertura / (r.lado * r.lado);
       ok(r.firma !== base.firma, `${nombre}: cambia píxeles (firma ${r.firma})`);
@@ -170,9 +180,49 @@ const etapas = {
       await ch.captura(`s3-${nombre}`);
     }
 
+    // T8a (S7): el vaivén fuerte de la cola NO debe mover la cadera/cuerpo.
+    // Caja de cadera pegada a la cola (escala 360: cols 200..222, rows 236..274;
+    // la costura de 1-2 celdas del nacimiento de la cola cae en cols ~225..240
+    // y es la rampa suave permitida) vs caja de la cola (cols 240..300).
+    // Se sondea con el MISMO ángulo de cámara que la escena.
+    const isoCola = await ch.evalJs(`(() => {
+      const c = document.getElementById('lienzo'); const gl = c.getContext('webgl'); const k = c.width / 360;
+      const leer = () => {
+        window.zorro.fijar({});
+        const a = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, a);
+        return a;
+      };
+      const enCaja = (a, x0, x1, y0, y1) => {
+        let n = 0, suma = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+          if (col < x0 || col > x1 || row < y0 || row > y1) continue;
+          n++; suma += a[i] + a[i + 1] + a[i + 2] + a[i + 3];
+        }
+        return { n, suma };
+      };
+      window.zorro.fijarPose({ cola: [0, 0] });
+      const a0 = leer();
+      window.zorro.fijarPose({ cola: [0.26, 1.0] });
+      const a1 = leer();
+      let difCadera = 0, difCola = 0;
+      for (let i = 0; i < a0.length; i += 4) {
+        const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+        const d = Math.abs(a0[i] - a1[i]) + Math.abs(a0[i + 1] - a1[i + 1]) + Math.abs(a0[i + 2] - a1[i + 2]) + Math.abs(a0[i + 3] - a1[i + 3]);
+        if (d === 0) continue;
+        if (col >= 200 && col <= 222 && row >= 236 && row <= 274) difCadera++;
+        if (col >= 240 && col <= 300 && row >= 236 && row <= 288) difCola++;
+      }
+      window.zorro.fijarPose({ cola: [0, 0] });
+      return { difCadera, difCola };
+    })()`);
+    ok(isoCola.difCadera === 0, `cola aislada: la cadera no cambia con el vaivén fuerte (${isoCola.difCadera} px en la caja de cadera)`);
+    ok(isoCola.difCola > 200, `cola aislada: la cola sí se mueve (${isoCola.difCola} px en la caja de la cola)`);
+
     // Cola: la punta bushy blanca (zona de la cola en el frame 0: cols 238..278,
     // rows 232..274) tiene que estar y moverse con el vaivén (T7).
-    await ch.evalJs('window.zorro.fijarPose({ pata: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], oreja: 0, sacude: 0, salto: 0, respira: 0 }), 1');
+    await ch.evalJs('window.zorro.fijarPose({ pata: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], oreja: 0, sacude: 0, bosteza: 0, respira: 0 }), 1');
     const colaInfo = await ch.evalJs(`(() => {
       const c = document.getElementById('lienzo'); const gl = c.getContext('webgl'); const k = c.width / 360;
       const leer = () => {
@@ -205,7 +255,7 @@ const etapas = {
     // Pata: la media marrón sube por delante del peto (fila 265, col 155 pasa de
     // crema a marrón). El hueco que deja abajo lo tapa el cuerpo con el color
     // proyectado del atlas: limitación del rig 2D, no un fallo del gesto.
-    await ch.evalJs('window.zorro.fijarPose({ sacude: 0, salto: 0, respira: 0, oreja: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], pata: 0 }), 1');
+    await ch.evalJs('window.zorro.fijarPose({ sacude: 0, bosteza: 0, respira: 0, oreja: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], pata: 0 }), 1');
     const pataAntes = await ch.evalJs(sonda(265, 155));
     await ch.evalJs('window.zorro.fijarPose({ pata: 1 }), 1');
     const pataDespues = await ch.evalJs(sonda(265, 155));
@@ -263,6 +313,51 @@ const etapas = {
     ok(dif.tapa > 200 && dif.tapa < dif.oscurosAntes, `parpadeo: queda una línea fina (${dif.tapa} px tapados por el parche, ${dif.oscurosDespues} oscuros = línea)`);
     log.push('captura ' + (await ch.captura('s3-parpadeo-cerrado')));
 
+    // Bostezo (T8c): la mandíbula baja y aparece el interior de la boca (fondo
+    // marrón vino + lengua rosa); con la boca cerrada no hay píxeles de boca.
+    const boca = await ch.evalJs(`(() => {
+      const c = document.getElementById('lienzo'); const gl = c.getContext('webgl'); const k = c.width / 360;
+      const leer = () => {
+        window.zorro.fijar({});
+        const a = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, a);
+        return a;
+      };
+      const enBoca = (col, row) => col >= 146 && col <= 214 && row >= 150 && row <= 215;
+      const contar = (a) => {
+        let rosa = 0, vino = 0, opacos = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+          if (!enBoca(col, row)) continue;
+          if (a[i + 3] > 127) opacos++;
+          const r = a[i], g = a[i + 1], b = a[i + 2];
+          if (a[i + 3] > 127 && r > 165 && g > 70 && g < 150 && b > 70 && b < 150 && r - g > 50 && Math.abs(g - b) < 35) rosa++;
+          if (a[i + 3] > 127 && r >= 30 && r <= 58 && g < 34 && b < 30) vino++;
+        }
+        return { rosa, vino, opacos };
+      };
+      window.zorro.fijarPose({ parpado: 0, bosteza: 0 });
+      const cerrada = leer();
+      const c0 = contar(cerrada);
+      window.zorro.fijarPose({ bosteza: 1 });
+      const abierta = leer();
+      const c1 = contar(abierta);
+      // la mandíbula baja: cambian píxeles en la zona del mentón/boca
+      let dif = 0;
+      for (let i = 0; i < cerrada.length; i += 4) {
+        const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+        if (col < 146 || col > 214 || row < 150 || row > 225) continue;
+        if (cerrada[i] !== abierta[i] || cerrada[i + 1] !== abierta[i + 1] || cerrada[i + 2] !== abierta[i + 2] || cerrada[i + 3] !== abierta[i + 3]) dif++;
+      }
+      window.zorro.fijarPose({ bosteza: 0 });
+      return { c0, c1, dif };
+    })()`);
+    ok(boca.c0.rosa === 0, `boca cerrada: sin lengua visible (${boca.c0.rosa} px rosa, ${boca.c0.vino} vino)`);
+    ok(boca.c1.rosa > 60, `bostezo: aparece la lengua rosa (${boca.c1.rosa} px)`);
+    ok(boca.c1.vino - boca.c0.vino > 800, `bostezo: aparece el interior de la boca (vino ${boca.c0.vino} → ${boca.c1.vino} px)`);
+    ok(boca.dif > 400, `bostezo: la mandíbula baja y cambia el mentón/boca (${boca.dif} px)`);
+    log.push('captura ' + (await ch.captura('s3-bosteza-cerrada')));
+
     // Movimiento reducido: pose estática, sin bucle (dos capturas iguales).
     await ch.evalJs('window.zorro.fijarPose({ parpado: 0 }), 1');
     const f1 = await ch.evalJs('window.zorro.resumen().firma');
@@ -271,24 +366,29 @@ const etapas = {
     ok(f1 === f2, 'movimiento reducido: pose estática (misma firma tras 600 ms)');
     ok(await ch.evalJs('window.zorro.estado.t === 0'), 'movimiento reducido: sin acumular tiempo de animación');
 
-    // Sin movimiento reducido: salto con clic y con Enter, mirada al puntero, parpadeo.
+    // Sin movimiento reducido: bostezo con clic y con Enter, mirada al puntero, parpadeo.
     await media(false);
     await abrirLab();
     const rect = await ch.evalJs(`(() => { const b = document.getElementById('escena').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', buttons: 1, clickCount: 1 });
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', buttons: 0, clickCount: 1 });
-    await new Promise((ok) => setTimeout(ok, 180));
-    const salto1 = await ch.evalJs('({ salto: window.zorro.pose.salto, vel: window.zorro.estado.saltoVel })');
-    ok(salto1.salto > 10, `clic: salta (salto=${salto1.salto.toFixed(1)} q)`);
-    await ch.captura('s3-salto');
-    await new Promise((ok) => setTimeout(ok, 700));
-    ok(await ch.evalJs('window.zorro.pose.salto === 0'), 'clic: vuelve al piso');
+    await new Promise((ok) => setTimeout(ok, 260));
+    const bost1 = await ch.evalJs('({ bosteza: window.zorro.pose.bosteza, parpado: window.zorro.pose.parpado })');
+    ok(bost1.bosteza > 0.35, `clic: bosteza (apertura ${bost1.bosteza.toFixed(2)} a los 260 ms)`);
+    await new Promise((ok) => setTimeout(ok, 420));
+    const bost2 = await ch.evalJs('({ bosteza: window.zorro.pose.bosteza, parpado: window.zorro.pose.parpado })');
+    ok(bost2.bosteza > 0.85, `bostezo: sostiene la boca abierta (${bost2.bosteza.toFixed(2)})`);
+    ok(bost2.parpado > 0.5, `bostezo: entrecierra los ojos (parpado ${bost2.parpado.toFixed(2)})`);
+    await ch.captura('s3-bosteza');
+    await new Promise((ok) => setTimeout(ok, 800));
+    ok(await ch.evalJs('window.zorro.pose.bosteza === 0'), 'bostezo: cierra la boca (bosteza = 0)');
     await ch.evalJs(`document.getElementById('escena').focus(), 1`);
     await ch.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
     await ch.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-    await new Promise((ok) => setTimeout(ok, 150));
-    ok(await ch.evalJs('window.zorro.pose.salto > 10'), 'Enter: salta');
-    await new Promise((ok) => setTimeout(ok, 800));
+    await new Promise((ok) => setTimeout(ok, 260));
+    ok(await ch.evalJs('window.zorro.pose.bosteza > 0.35'), 'Enter: bosteza');
+    await new Promise((ok) => setTimeout(ok, 1400));
+    ok(await ch.evalJs('window.zorro.pose.bosteza === 0'), 'Enter: el bostezo se cierra solo');
 
     // Mirada al puntero: a la derecha el yaw de cabeza va a positivo.
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x + 260, y: rect.y - 200 });
@@ -327,7 +427,7 @@ const etapas = {
       sacude: (p) => Math.abs(p.sacude) > 0.1,
       mira: (p) => Math.abs(p.yaw) > 0.5,
       ladea: (p) => Math.abs(p.roll) > 0.22,
-      salto: (p) => p.salto > 25,
+      bosteza: (p) => p.bosteza > 0.5,
       menea: (p) => p.cola > 0.17,
       nada: (p) => p.cola < 0.11 && Math.abs(p.yaw) < 0.18 && p.pata < 0.05,
       oreja: (p) => Math.abs(p.oreja) > 0.08,
@@ -337,7 +437,7 @@ const etapas = {
     while (Date.now() < fin && !Object.keys(metas).every((k) => vistos[k])) {
       const p = await ch.evalJs(`(() => { const z = window.zorro; return {
         pata: z.pose.pata, parpado: z.pose.parpado, sacude: z.pose.sacude, yaw: z.pose.cabeza[0],
-        roll: z.pose.cabeza[2], salto: z.pose.salto, cola: z.pose.cola[0], oreja: z.pose.oreja }; })()`);
+        roll: z.pose.cabeza[2], bosteza: z.pose.bosteza, cola: z.pose.cola[0], oreja: z.pose.oreja }; })()`);
       for (const [k, cond] of Object.entries(metas)) {
         if (vistos[k] === undefined && cond(p)) {
           vistos[k] = k === 'parpadeo' ? 'ver s3-parpadeo-cerrado' : await ch.captura('s4-' + k);
@@ -354,7 +454,7 @@ const etapas = {
         ayuda: document.getElementById('ayuda').textContent, boton: b.textContent }; })()`);
     ok(a11y.rol === 'img' && a11y.etiqueta.length > 30, `etiqueta accesible (${a11y.rol}): "${a11y.etiqueta}"`);
     ok(a11y.tabindex === '0', 'la escena es enfocable por teclado');
-    ok(a11y.ayuda.includes('Arrastrá') && a11y.ayuda.includes('saltar'), `instrucciones visibles: "${a11y.ayuda}"`);
+    ok(a11y.ayuda.includes('Arrastrá') && a11y.ayuda.includes('bostece'), `instrucciones visibles: "${a11y.ayuda}"`);
 
     // 4) Fondo claro / oscuro.
     const b = await ch.evalJs(`(() => { const r = document.getElementById('tema').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, fondo: getComputedStyle(document.body).backgroundColor }; })()`);

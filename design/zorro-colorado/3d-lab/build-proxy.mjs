@@ -13,11 +13,20 @@
 //   p = world - [0, 0.6045, 0]   → el zorro queda centrado en la ventana
 //                                  vertical del lookup (y ∈ [-332, 380]).
 //
-// Formato de fox-proxy-mesh.bin (idéntico a collie.bin):
+// Pesos por vértice (T8a): cada vértice del proxy lleva 8 pesos 0..1 calculados
+// contra las piezas REALES de fox-mesh.mjs (distancia mínima a los triángulos
+// de cada pieza, con rampa de ancho WEIGHT_BLEND en las costuras). Así la cola
+// mueve sólo vértices de la pieza `tail`, la mandíbula sólo `jaw`/`tongue`, etc.
+// Orden de canales: head, jaw, earL, earR, legL, legR, torso, tail.
+//
+// Formato de fox-proxy-mesh.bin (v2, extensión del layout de collie.bin):
 //   bytes 0..1: u16 vertexCount
 //   bytes 2..3: u16 indexCount
-//   luego vertexCount*3 int16 little-endian: p * 32768 (normalizados, es el
-//     atributo p normalizado que usa `vertexAttribPointer(SHORT, true)`)
+//   bytes 4..5: u16 weightChannels (8)
+//   bytes 6..7: u16 reservado (0)
+//   luego vertexCount*3 int16 little-endian: p * 32767 (atributo p normalizado
+//     con vertexAttribPointer(SHORT, true), igual que collie.bin)
+//   luego vertexCount*8 uint8: pesos (0..255 → 0..1), orden weightChannels
 //   luego indexCount u16 little-endian: índices de triángulos (3 por triángulo)
 //
 // Uso: node design/zorro-colorado/3d-lab/build-proxy.mjs
@@ -40,8 +49,88 @@ export const PROXY_CFG = {
   zPadBack: 0.006,  // margen hacia atrás de la tapa trasera
 };
 
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+
 const worldToQ = (w) => [w[0] * Q_SCALE, w[1] * Q_SCALE + Q_Y_OFFSET, w[2] * Q_SCALE];
 const worldToP = (w) => [w[0], w[1] - P0Y, w[2]];
+
+// Canales de peso por vértice y piezas reales que alimentan cada canal.
+export const WEIGHT_CHANNELS = ['head', 'jaw', 'earL', 'earR', 'legL', 'legR', 'torso', 'tail'];
+export const CHANNEL_PARTS = {
+  head: ['head', 'nose', 'eye-left', 'eye-right', 'mouth', 'jaw', 'tongue', 'ear-left', 'ear-right'],
+  jaw: ['jaw', 'tongue'],
+  earL: ['ear-left'],
+  earR: ['ear-right'],
+  legL: ['leg-left'],
+  legR: ['leg-right'],
+  torso: ['body', 'bib', 'hind-left', 'hind-right'],
+  tail: ['tail'],
+};
+export const WEIGHT_BLEND = 0.012; // ancho de la rampa en costuras (mundo, ~media celda)
+
+// Distancia punto-triángulo (3D) — la más corta al triángulo [a,b,c].
+function distPointTri(p, a, b, c) {
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return Math.hypot(...ap);
+  const bp = sub(p, b);
+  const d3 = dot(ab, bp), d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return Math.hypot(...bp);
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3);
+    return Math.hypot(...sub(p, add(a, scale(ab, v))));
+  }
+  const cp = sub(p, c);
+  const d5 = dot(ab, cp), d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return Math.hypot(...cp);
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6);
+    return Math.hypot(...sub(p, add(a, scale(ac, w))));
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+    return Math.hypot(...sub(p, add(b, scale(sub(c, b), w))));
+  }
+  const denom = 1 / (va + vb + vc);
+  const v2 = vb * denom, w2 = vc * denom;
+  return Math.hypot(...sub(p, add(a, add(scale(ab, v2), scale(ac, w2)))));
+}
+
+// Pesos por vértice: para cada canal, 1 - (dist_canal - dist_min) / blend.
+function computeWeights(vertsWorld) {
+  const nv = vertsWorld.length;
+  const parts = Object.keys(CHANNEL_PARTS).flatMap((c) => CHANNEL_PARTS[c]).filter((v, i, a) => a.indexOf(v) === i);
+  const trisByPart = {};
+  for (const pn of parts) trisByPart[pn] = [];
+  for (const t of FOX.triangles) if (trisByPart[t.part]) trisByPart[t.part].push([FOX.vertices[t.a], FOX.vertices[t.b], FOX.vertices[t.c]]);
+  const dPart = {};
+  const out = new Float32Array(nv * WEIGHT_CHANNELS.length);
+  for (let i = 0; i < nv; i++) {
+    const p = vertsWorld[i];
+    let dmin = Infinity;
+    for (const pn of parts) {
+      let d = Infinity;
+      for (const [a, b, c] of trisByPart[pn]) {
+        const dd = distPointTri(p, a, b, c);
+        if (dd < d) d = dd;
+      }
+      dPart[pn] = d;
+      if (d < dmin) dmin = d;
+    }
+    WEIGHT_CHANNELS.forEach((ch, ci) => {
+      let dc = Infinity;
+      for (const pn of CHANNEL_PARTS[ch]) if (dPart[pn] < dc) dc = dPart[pn];
+      out[i * WEIGHT_CHANNELS.length + ci] = Math.max(0, Math.min(1, 1 - (dc - dmin) / WEIGHT_BLEND));
+    });
+  }
+  return out;
+}
 
 export function buildProxy(cfg = PROXY_CFG) {
   const V = FOX.vertices;
@@ -247,6 +336,16 @@ export function buildProxy(cfg = PROXY_CFG) {
     }
   }
 
+  // --- pesos por vértice (piezas reales): se calcula en mundo y se guarda en p
+  const worldVerts = pVerts.map((p) => [p[0], p[1] + P0Y, p[2]]);
+  const weights = computeWeights(worldVerts);
+  const weightCounts = {};
+  WEIGHT_CHANNELS.forEach((ch, ci) => {
+    let n = 0;
+    for (let i = 0; i < pVerts.length; i++) if (weights[i * WEIGHT_CHANNELS.length + ci] > 0.5) n++;
+    weightCounts[ch] = n;
+  });
+
   // --- bounds
   const bP = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   for (const p of pVerts) for (let k = 0; k < 3; k++) { bP.min[k] = Math.min(bP.min[k], p[k]); bP.max[k] = Math.max(bP.max[k], p[k]); }
@@ -257,6 +356,8 @@ export function buildProxy(cfg = PROXY_CFG) {
   return {
     vertices: pVerts,
     triangles: tris,
+    weights,
+    weightCounts,
     stats: {
       vertices: pVerts.length,
       triangles: tris.length / 3,
@@ -270,6 +371,9 @@ export function buildProxy(cfg = PROXY_CFG) {
       cell: h,
       zPadFront: cfg.zPadFront,
       zPadBack: cfg.zPadBack,
+      weightChannels: WEIGHT_CHANNELS.length,
+      weightBlend: WEIGHT_BLEND,
+      weightCounts,
     },
     boundsP: { min: bP.min.map(round3), max: bP.max.map(round3) },
     boundsQ: bQ,
@@ -283,32 +387,58 @@ function round3(v) { return Math.round(v * 1000) / 1000; }
 export function encodeProxyBin(proxy) {
   const nv = proxy.stats.vertices;
   const nidx = proxy.stats.indexCount;
+  const nch = WEIGHT_CHANNELS.length;
   if (nv > 65535 || nidx > 65535) throw new Error('la malla proxy no entra en índices u16');
-  const buf = Buffer.alloc(4 + nv * 6 + nidx * 2);
+  const buf = Buffer.alloc(8 + nv * 6 + nv * nch + nidx * 2);
   buf.writeUInt16LE(nv, 0);
   buf.writeUInt16LE(nidx, 2);
+  buf.writeUInt16LE(nch, 4);
+  buf.writeUInt16LE(0, 6);
   for (let i = 0; i < nv; i++) {
     const p = proxy.vertices[i];
     for (let k = 0; k < 3; k++) {
       const q = Math.max(-1, Math.min(1, p[k]));
-      buf.writeInt16LE(Math.round(q * 32767), 4 + i * 6 + k * 2);
+      buf.writeInt16LE(Math.round(q * 32767), 8 + i * 6 + k * 2);
     }
   }
-  const off = 4 + nv * 6;
-  for (let i = 0; i < nidx; i++) buf.writeUInt16LE(proxy.triangles[i], off + i * 2);
+  const wOff = 8 + nv * 6;
+  for (let i = 0; i < nv * nch; i++) buf.writeUInt8(Math.round(Math.max(0, Math.min(1, proxy.weights[i])) * 255), wOff + i);
+  const iOff = wOff + nv * nch;
+  for (let i = 0; i < nidx; i++) buf.writeUInt16LE(proxy.triangles[i], iOff + i * 2);
   return buf;
+}
+
+// Decodificador (espejo del de fox-engine.js / verify-coverage.mjs).
+export function decodeProxyBin(buf) {
+  const nv = buf.readUInt16LE(0), nidx = buf.readUInt16LE(2), nch = buf.readUInt16LE(4);
+  const expected = 8 + nv * 6 + nv * nch + nidx * 2;
+  if (buf.length !== expected) throw new Error(`tamaño .bin inesperado: ${buf.length} != ${expected}`);
+  const p = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i++) p[i] = buf.readInt16LE(8 + i * 2) / 32767;
+  const wOff = 8 + nv * 6;
+  const weights = new Float32Array(nv * nch);
+  for (let i = 0; i < nv * nch; i++) weights[i] = buf.readUInt8(wOff + i) / 255;
+  const idx = new Uint16Array(nidx);
+  const iOff = wOff + nv * nch;
+  for (let i = 0; i < nidx; i++) idx[i] = buf.readUInt16LE(iOff + i * 2);
+  return { nv, nidx, nch, p, weights, idx };
 }
 
 export function proxyMeta(proxy) {
   return {
-    format: 'fox-proxy-mesh v1',
+    format: 'fox-proxy-mesh v2',
     bin: 'fox-proxy-mesh.bin',
     layout: {
-      header: 'u16 vertexCount, u16 indexCount (little-endian)',
+      header: 'u16 vertexCount, u16 indexCount, u16 weightChannels (8), u16 reserved (little-endian)',
       vertices: 'int16[vertexCount*3] = p * 32767 (atributo p normalizado, como collie.bin)',
+      weights: 'uint8[vertexCount*8] = peso * 255 (0..255 → 0..1), orden weightChannels; atributos vec4 wA=(head,jaw,earL,earR) y wB=(legL,legR,torso,tail)',
       indices: 'u16[indexCount], 3 por triángulo',
-      bytes: 4 + proxy.stats.vertices * 6 + proxy.stats.indexCount * 2,
+      bytes: 8 + proxy.stats.vertices * 6 + proxy.stats.vertices * 8 + proxy.stats.indexCount * 2,
     },
+    weightChannels: WEIGHT_CHANNELS,
+    weightNote: 'pesos por vértice = 1 - (dist_canal - dist_min)/blend contra las piezas reales de fox-mesh.mjs; la cola (canal tail) no comparte vértice con torso/cadera',
+    weightBlend: proxy.stats.weightBlend,
+    weightCounts: proxy.stats.weightCounts,
     vertexCount: proxy.stats.vertices,
     indexCount: proxy.stats.indexCount,
     triangleCount: proxy.stats.triangles,
@@ -326,6 +456,7 @@ export function proxyMeta(proxy) {
       includedCells: proxy.stats.includedCells,
       activeNodes: proxy.stats.activeNodes,
       rimEdges: proxy.stats.rimEdges,
+      weights: proxy.stats.weightChannels,
       zPadFront: proxy.stats.zPadFront,
       zPadBack: proxy.stats.zPadBack,
       note: 'cáscara cerrada: tapa frontal (z máximo) + tapa trasera (z mínimo) + canto; una celda entra si su subgrilla 5×5 toca la silueta',
@@ -345,6 +476,7 @@ function main() {
   writeFileSync(jsonPath, JSON.stringify(meta, null, 2) + '\n');
   const s = proxy.stats;
   console.log(`proxy: ${s.vertices} vértices, ${s.triangles} triángulos (${s.indexCount} índices), grilla ${s.gridCols}x${s.gridRows} celda=${s.cell}, celdas=${s.includedCells}/${s.cells}, canto=${s.rimEdges} aristas`);
+  console.log(`pesos >0.5: ${Object.entries(proxy.weightCounts).map(([k, v]) => k + ' ' + v).join(', ')}`);
   console.log(`bounds p: x ${proxy.boundsP.min[0]}..${proxy.boundsP.max[0]}, y ${proxy.boundsP.min[1]}..${proxy.boundsP.max[1]}, z ${proxy.boundsP.min[2]}..${proxy.boundsP.max[2]}`);
   console.log(`bounds q: x ${proxy.boundsQ.min[0]}..${proxy.boundsQ.max[0]}, y ${proxy.boundsQ.min[1]}..${proxy.boundsQ.max[1]}, z ${proxy.boundsQ.min[2]}..${proxy.boundsQ.max[2]}`);
   console.log(`escrito: ${binPath} (${(bin.length / 1024).toFixed(1)} KB), ${jsonPath}`);

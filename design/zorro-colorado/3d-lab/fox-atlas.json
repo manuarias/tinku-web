@@ -3,8 +3,8 @@
   "atlas": "renders/atlas/fox-atlas.png",
   "strip": "renders/atlas/strip.png",
   "frame": {
-    "w": 360,
-    "h": 305
+    "w": 720,
+    "h": 610
   },
   "grid": {
     "cols": 8,
@@ -14,8 +14,8 @@
   "yawStepDeg": 9,
   "yawIndex": "frame k = cámara a azimut +9k° (0 = frente, 5 = 45°, 10 = 90° perfil, 20 = 180° espalda, 30 = 270°); coincide con el signo de giro del collie (t = -k*2π/40)",
   "atlasSize": [
-    2880,
-    1525
+    5760,
+    3050
   ],
   "rgba": "PNG RGBA recta (no premultiplicada): RGB = color papercraft, A = cobertura. Usar A >= 0.5 como máscara de silueta (no hay canal de índice como en el collie)",
   "elevationDeg": 8,
@@ -49,11 +49,11 @@
   },
   "source": {
     "mesh": "fox-mesh.mjs",
-    "vertices": 296,
-    "triangles": 521,
+    "vertices": 333,
+    "triangles": 547,
     "supersampling": 3,
     "crease": {
-      "widthSsPx": 0.75,
+      "widthSsPx": 1.5,
       "darken": 0.82,
       "thresholdDeg": 16
     },
@@ -63,202 +63,202 @@
     {
       "k": 0,
       "yawDeg": 0,
-      "coveragePx": 24551
+      "coveragePx": 98200
     },
     {
       "k": 1,
       "yawDeg": 9,
-      "coveragePx": 24235
+      "coveragePx": 96938
     },
     {
       "k": 2,
       "yawDeg": 18,
-      "coveragePx": 24019
+      "coveragePx": 96097
     },
     {
       "k": 3,
       "yawDeg": 27,
-      "coveragePx": 23886
+      "coveragePx": 95471
     },
     {
       "k": 4,
       "yawDeg": 36,
-      "coveragePx": 23529
+      "coveragePx": 94056
     },
     {
       "k": 5,
       "yawDeg": 45,
-      "coveragePx": 23124
+      "coveragePx": 92403
     },
     {
       "k": 6,
       "yawDeg": 54,
-      "coveragePx": 22774
+      "coveragePx": 91091
     },
     {
       "k": 7,
       "yawDeg": 63,
-      "coveragePx": 22265
+      "coveragePx": 88993
     },
     {
       "k": 8,
       "yawDeg": 72,
-      "coveragePx": 21644
+      "coveragePx": 86590
     },
     {
       "k": 9,
       "yawDeg": 81,
-      "coveragePx": 21257
+      "coveragePx": 84999
     },
     {
       "k": 10,
       "yawDeg": 90,
-      "coveragePx": 20876
+      "coveragePx": 83463
     },
     {
       "k": 11,
       "yawDeg": 99,
-      "coveragePx": 20918
+      "coveragePx": 83655
     },
     {
       "k": 12,
       "yawDeg": 108,
-      "coveragePx": 21234
+      "coveragePx": 84934
     },
     {
       "k": 13,
       "yawDeg": 117,
-      "coveragePx": 22044
+      "coveragePx": 88155
     },
     {
       "k": 14,
       "yawDeg": 126,
-      "coveragePx": 22563
+      "coveragePx": 90212
     },
     {
       "k": 15,
       "yawDeg": 135,
-      "coveragePx": 23024
+      "coveragePx": 92084
     },
     {
       "k": 16,
       "yawDeg": 144,
-      "coveragePx": 23660
+      "coveragePx": 94573
     },
     {
       "k": 17,
       "yawDeg": 153,
-      "coveragePx": 24051
+      "coveragePx": 96154
     },
     {
       "k": 18,
       "yawDeg": 162,
-      "coveragePx": 24104
+      "coveragePx": 96518
     },
     {
       "k": 19,
       "yawDeg": 171,
-      "coveragePx": 24084
+      "coveragePx": 96332
     },
     {
       "k": 20,
       "yawDeg": 180,
-      "coveragePx": 24267
+      "coveragePx": 97006
     },
     {
       "k": 21,
       "yawDeg": 189,
-      "coveragePx": 23975
+      "coveragePx": 95906
     },
     {
       "k": 22,
       "yawDeg": 198,
-      "coveragePx": 23697
+      "coveragePx": 94831
     },
     {
       "k": 23,
       "yawDeg": 207,
-      "coveragePx": 23345
+      "coveragePx": 93341
     },
     {
       "k": 24,
       "yawDeg": 216,
-      "coveragePx": 22777
+      "coveragePx": 91069
     },
     {
       "k": 25,
       "yawDeg": 225,
-      "coveragePx": 22182
+      "coveragePx": 88702
     },
     {
       "k": 26,
       "yawDeg": 234,
-      "coveragePx": 21825
+      "coveragePx": 87241
     },
     {
       "k": 27,
       "yawDeg": 243,
-      "coveragePx": 21542
+      "coveragePx": 86113
     },
     {
       "k": 28,
       "yawDeg": 252,
-      "coveragePx": 20945
+      "coveragePx": 83789
     },
     {
       "k": 29,
       "yawDeg": 261,
-      "coveragePx": 20545
+      "coveragePx": 82160
     },
     {
       "k": 30,
       "yawDeg": 270,
-      "coveragePx": 20382
+      "coveragePx": 81525
     },
     {
       "k": 31,
       "yawDeg": 279,
-      "coveragePx": 20667
+      "coveragePx": 82615
     },
     {
       "k": 32,
       "yawDeg": 288,
-      "coveragePx": 21220
+      "coveragePx": 84942
     },
     {
       "k": 33,
       "yawDeg": 297,
-      "coveragePx": 22114
+      "coveragePx": 88384
     },
     {
       "k": 34,
       "yawDeg": 306,
-      "coveragePx": 22885
+      "coveragePx": 91566
     },
     {
       "k": 35,
       "yawDeg": 315,
-      "coveragePx": 23541
+      "coveragePx": 94064
     },
     {
       "k": 36,
       "yawDeg": 324,
-      "coveragePx": 24169
+      "coveragePx": 96628
     },
     {
       "k": 37,
       "yawDeg": 333,
-      "coveragePx": 24584
+      "coveragePx": 98285
     },
     {
       "k": 38,
       "yawDeg": 342,
-      "coveragePx": 24619
+      "coveragePx": 98500
     },
     {
       "k": 39,
       "yawDeg": 351,
-      "coveragePx": 24639
+      "coveragePx": 98586
     }
   ],
   "regions": {
@@ -288,16 +288,86 @@
         176.88
       ]
     },
+    "jaw": {
+      "hingeWorld": [
+        0,
+        0.7422,
+        0.185
+      ],
+      "hingeQ": [
+        0,
+        60.588,
+        81.4
+      ],
+      "lipYWorld": 0.75,
+      "lipYQ": 64.02,
+      "maxAngleRad": 0.56,
+      "parts": [
+        "jaw",
+        "tongue"
+      ],
+      "bounds": {
+        "worldMin": [
+          -0.178,
+          0.688,
+          0.16
+        ],
+        "worldMax": [
+          0.178,
+          0.75,
+          0.348
+        ],
+        "qMin": [
+          -78.496,
+          36.74,
+          70.4
+        ],
+        "qMax": [
+          78.496,
+          64.02,
+          152.982
+        ]
+      },
+      "mouthBounds": {
+        "worldMin": [
+          -0.176,
+          0.742,
+          0.16
+        ],
+        "worldMax": [
+          0.176,
+          0.753,
+          0.337
+        ],
+        "qMin": [
+          -77.621,
+          60.588,
+          70.4
+        ],
+        "qMax": [
+          77.621,
+          65.252,
+          148.31
+        ]
+      },
+      "mouthBandQ": {
+        "xAbs": 80,
+        "yMin": 58,
+        "yMax": 74,
+        "zMin": 80,
+        "note": "franja en q (sobre la costura de caras con peso jaw mixto) que pinta el interior de la boca cuando bosteza > 0"
+      }
+    },
     "headCenter": {
       "world": [
         0,
-        0.876,
-        0.04
+        0.875,
+        0.046
       ],
       "q": [
-        -0.161,
-        119.478,
-        17.545
+        0.129,
+        118.884,
+        20.242
       ]
     },
     "earLineY": {
@@ -830,6 +900,72 @@
           169.4,
           218.02,
           163.68
+        ]
+      },
+      "mouth": {
+        "worldMin": [
+          -0.176,
+          0.742,
+          0.16
+        ],
+        "worldMax": [
+          0.176,
+          0.749,
+          0.337
+        ],
+        "qMin": [
+          -77.621,
+          60.588,
+          70.4
+        ],
+        "qMax": [
+          77.621,
+          63.78,
+          148.31
+        ]
+      },
+      "jaw": {
+        "worldMin": [
+          -0.178,
+          0.688,
+          0.16
+        ],
+        "worldMax": [
+          0.178,
+          0.75,
+          0.348
+        ],
+        "qMin": [
+          -78.496,
+          36.74,
+          70.4
+        ],
+        "qMax": [
+          78.496,
+          64.02,
+          152.982
+        ]
+      },
+      "tongue": {
+        "worldMin": [
+          -0.042,
+          0.747,
+          0.228
+        ],
+        "worldMax": [
+          0.042,
+          0.753,
+          0.29
+        ],
+        "qMin": [
+          -18.48,
+          62.612,
+          100.32
+        ],
+        "qMax": [
+          18.48,
+          65.252,
+          127.6
         ]
       },
       "nose": {

@@ -56,7 +56,7 @@ Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni,
 
 ## Diseño y marca
 
-- [ ] **Navbar sticky**: hoy el header no queda fijo al scrollear; hacerlo sticky con fondo sólido o backdrop y ajustar `scroll-margin-top` para que las anclas no queden tapadas (revisar en mobile).
+- [x] **Navbar sticky**: header sticky con backdrop y hairline en ≥821px (sticky en ≥821px; en mobile queda estático para no comer viewport con la nav de dos filas), con `scroll-margin-top` ajustado a 96px en desktop para que las anclas no queden tapadas.
 - [ ] **Favicon más copado**: hoy es un cuadrado oscuro con "EA" en serif (con `favicon.ico` y `apple-touch-icon.png` derivados); diseñar un mark más propio y regenerar los tres.
 - [ ] **OG image y metas sociales**: ya existe `public/og.png` (1200×630) y las metas sociales completas (v0.2.0); revisar/mejorar el diseño de la OG y validar el preview en WhatsApp, LinkedIn y X.
 
@@ -67,7 +67,8 @@ Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni,
 
 ## Accesibilidad
 
-- [ ] Pasada de accesibilidad: skip link, navegación por teclado.
+- [x] Skip link ("Saltar al contenido" / "Skip to content"): primer elemento enfocable, oculto fuera de pantalla hasta recibir foco, apunta a `#contenido`.
+- [ ] Pasada de accesibilidad: navegación por teclado.
 
 ## SEO / descubrimiento
 
@@ -75,7 +76,7 @@ Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni,
 
 ## Otras ideas
 
-- [ ] `color-scheme` en `:root` para que los controles nativos acompañen el tema activo.
+- [x] `color-scheme` en `:root` (`dark`) y en `html[data-theme="light"]` (`light`) para que los controles nativos acompañen el tema activo.
 - [ ] Revisar si suman foto o screenshots de proyectos (hoy el sitio es todo texto).
 - [ ] Revisar WhatsApp como canal de contacto (hoy solo email, GitHub y LinkedIn).
 - [ ] Analytics sigue sin decidir (ver sección más arriba); hasta entonces no se cargan scripts de terceros.

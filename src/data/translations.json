@@ -1,5 +1,6 @@
 {
   "es": {
+    "skip": "Saltar al contenido",
     "nav.exp": "Experiencia",
     "nav.proj": "Proyectos",
     "nav.about": "Sobre mí",
@@ -28,6 +29,7 @@
     "contact.lead": "¿Tenés un problema que resolver?"
   },
   "en": {
+    "skip": "Skip to content",
     "nav.exp": "Experience",
     "nav.proj": "Projects",
     "nav.about": "About",

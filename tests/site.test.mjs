@@ -14,7 +14,10 @@ const translations = JSON.parse(
 const es = translations.es;
 const en = translations.en;
 
+const sourceCss = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+
 const EXPECTED_KEYS = [
+  'skip',
   'nav.exp',
   'nav.proj',
   'nav.about',
@@ -277,6 +280,40 @@ test('every data-t key in rendered HTML exists in both dictionaries and the maps
     assert.ok(es[key].trim().length > 0, `empty es value for ${key}`);
     assert.ok(en[key].trim().length > 0, `empty en value for ${key}`);
   }
+});
+
+test('skip link is the first focusable element and targets main', () => {
+  const bodyStart = html.match(/<body\b[^>]*>\s*([\s\S]*)/)?.[1] ?? '';
+  assert.match(bodyStart, /^<a\b[^>]*\bclass="skip"[^>]*>/, 'skip link must be the first element in body');
+
+  const skipTag = html.match(/<a\b[^>]*\bclass="skip"[^>]*>/)?.[0] ?? '';
+  assert.ok(skipTag, 'skip link is missing');
+  assert.match(skipTag, /\bhref="#contenido"/);
+  assert.match(skipTag, /\bdata-t="skip"/);
+  assert.match(html, /<a\b[^>]*\bclass="skip"[^>]*>Saltar al contenido<\/a>/);
+
+  const mainTag = html.match(/<main\b[^>]*>/)?.[0] ?? '';
+  assert.ok(mainTag, 'main element is missing');
+  assert.match(mainTag, /\bid="contenido"/);
+  assert.match(mainTag, /\btabindex="-1"/);
+
+  assert.equal(es['skip'], 'Saltar al contenido');
+  assert.equal(en['skip'], 'Skip to content');
+});
+
+test('color-scheme follows the active theme in CSS', () => {
+  assert.match(sourceCss, /:root\{[^}]*color-scheme:\s*dark/, ':root must declare color-scheme: dark');
+  assert.match(
+    sourceCss,
+    /html\[data-theme="light"\]\{[^}]*color-scheme:\s*light/,
+    'light theme must declare color-scheme: light',
+  );
+
+  const cssFiles = readdirSync(distUrl('_astro')).filter((name) => name.endsWith('.css'));
+  assert.ok(cssFiles.length > 0, 'no built CSS files found');
+  const builtCss = cssFiles.map((name) => readDist(`_astro/${name}`)).join('\n');
+  assert.match(builtCss, /color-scheme:\s*dark/);
+  assert.match(builtCss, /color-scheme:\s*light/);
 });
 
 test('no external resources are loaded', () => {

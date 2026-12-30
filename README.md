@@ -23,7 +23,7 @@ node scripts/release-tag.mjs --dry-run   # próximo tag semver sin crear nada
 
 - `src/` — la web: `src/pages/index.astro` (página) y `src/styles/global.css` (Tailwind v4).
 - `design/` — artboards y definición de diseño; el elegido es `design/portfolio-emanuel/04-noche-papel.html` (ahí vive el copy final).
-- `docs/` — documentación: [flujo-de-trabajo.md](docs/flujo-de-trabajo.md) (ramas, releases, CI y deploy).
+- `docs/` — documentación: [flujo-de-trabajo.md](docs/flujo-de-trabajo.md) (ramas, releases, CI y deploy) y [pendientes.md](docs/pendientes.md) (ideas y pendientes del sitio).
 - `scripts/release-tag.mjs` — calcula/crea el próximo tag semver desde los Conventional Commits.
 - `.github/workflows/` — `ci.yml` (install + build en push/PR), `release.yml` (tag + GitHub Release en push a `main`), `back-merge.yml` (sincroniza `develop` desde `main`).
 - `AGENTS.md` — guía corta para agentes que trabajen en el repo.
@@ -32,3 +32,4 @@ node scripts/release-tag.mjs --dry-run   # próximo tag semver sin crear nada
 
 - [AGENTS.md](AGENTS.md) — estructura, comandos y reglas de edición.
 - [docs/flujo-de-trabajo.md](docs/flujo-de-trabajo.md) — ramas, commits y versiones, flujo de release, back-merge, hotfix y deploy.
+- [docs/pendientes.md](docs/pendientes.md) — ideas y pendientes del sitio (analytics sin decidir, CV PDF, `/en/`, videos, `_headers`, accesibilidad).

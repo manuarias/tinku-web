@@ -1,0 +1,73 @@
+# Pendientes
+
+Ideas y pendientes del sitio; se actualiza cuando algo se decide o se descarta.
+
+## Hecho / en curso — mobile + SEO básico (este PR)
+
+- [x] Mobile: objetivos táctiles de ~44px en navegación y pills, Papel/EN agrupados sin partirse, hero más compacto, `scroll-margin-top` en secciones, `h1` que entra a 320px sin desbordar (verificado a 320px y 390px sin scroll horizontal).
+- [x] Links de producción y repos públicos de proyectos (Ayni solo producción; Taller de Libros, Correla Voz y Uber Helper Agent con link a GitHub).
+- [x] 404 propia (`src/pages/404.astro` + `not_found_handling: "404-page"` en `wrangler.jsonc`).
+- [x] `robots.txt`, `sitemap.xml`, JSON-LD (`Person` + `WebSite`), `favicon.ico`, `apple-touch-icon.png` y metas sociales completas (`og:site_name`, `og:image:width/height/alt`, `twitter:*`).
+- [x] `theme-color` dinámico: sigue al tema activo (Noche `#0d0e10` / Papel `#f7f3ea`), actualizado en el script previo a pintar y en `applyTheme()`.
+
+## Analytics — decisión pendiente
+
+Emanuel quiere revisar opciones antes de decidir. Hoy el sitio no carga analytics y `AGENTS.md` dice "sin analytics ni terceros": **al decidir, actualizar esa regla**.
+
+Lo conversado hasta ahora:
+
+- Idea original de Emanuel: **Google Analytics**.
+- Le interesa la opción de tenerlo **en su VM (self-hosted)** para después sumar otras apps y webs bajo un mismo panel.
+
+Opciones a comparar:
+
+| Opción | A favor | En contra |
+| --- | --- | --- |
+| **Google Analytics 4** | Conocido, mucha gente lo entiende | Script de terceros, cookies, banner de consentimiento, peso en la página |
+| **Cloudflare Web Analytics** | Gratis, sin cookies, cero infraestructura, se activa por sitio en Cloudflare | Panel por sitio, sin vista combinada de todas las webs |
+| **Self-hosted en la VM (Umami o Plausible CE)** | Un panel para todas las webs, subdominio propio (p. ej. `analytics.tinku.ar`), Postgres ya disponible en la VM, sin cookies | Requiere mantenimiento (deploy, backups, updates) |
+| **SaaS pago (Plausible Cloud, Fathom)** | Sin mantenimiento y sin cookies | Costo mensual; los datos quedan en un tercero |
+
+Preguntas abiertas:
+
+- ¿Panel único cross-site o por sitio?
+- ¿Cookies y consentimiento? (define si hace falta banner)
+- ¿Retención y dueño de los datos?
+- ¿Cuánto cuesta y cuánto mantenimiento implica?
+
+Próximo paso: decidir en una charla aparte y después implementar **en todas las webs**.
+
+## CV PDF
+
+- [ ] Primero actualizar el PDF (el material actual es viejo, en `~/Documents/job_search_data`).
+- [ ] Recién después linkearlo desde Hero y Contacto, en ES y EN.
+
+## Inglés con URL propia
+
+- [ ] `/en/` indexable con `hreflang` (hoy el inglés se resuelve por el toggle ES/EN en la misma página). Más adelante.
+
+## Videos explicativos de apps
+
+Idea abierta, sin definir: videos cortos (screencast) de Taller de Libros, Ayni, Uber Helper Agent…
+
+- [ ] Definir formato (screencast corto).
+- [ ] Definir dónde se alojan.
+- [ ] Definir si se linkean o se embeben desde Proyectos.
+
+## Cabeceras y cache (`_headers`)
+
+- [ ] Cabeceras de seguridad con `_headers` (CSP con hash del script inline del tema).
+- [ ] Cache inmutable para `/_astro/*`.
+
+## Accesibilidad
+
+- [ ] Pasada de accesibilidad: skip link, navegación por teclado.
+
+## SEO / descubrimiento
+
+- [ ] Verificación en Google Search Console (por DNS) cuando se quiera rankear.
+
+## Otras sugerencias menores
+
+- [ ] Revisar el tema tocado en este PR: `theme-color` ya sigue al tema (hecho); falta ver si conviene algo similar para `color-scheme` en `:root`.
+- [ ] Analytics sigue sin decidir (ver sección más arriba); hasta entonces no se cargan scripts de terceros.

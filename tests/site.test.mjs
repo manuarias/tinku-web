@@ -1,8 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+const distUrl = (rel) => new URL(`../dist/${rel}`, import.meta.url);
+const readDist = (rel) => readFileSync(distUrl(rel), 'utf8');
+const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const html = readDist('index.html');
 const translations = JSON.parse(
   readFileSync(new URL('../src/data/translations.json', import.meta.url), 'utf8'),
 );
@@ -57,6 +61,145 @@ test('document language, title, canonical and og:image use the expected absolute
   assert.match(html, /<meta\b[^>]*\bname="twitter:card"[^>]*\bcontent="summary_large_image"/);
 });
 
+test('social metas are complete (og:site_name, og:image size/alt, twitter card)', () => {
+  const meta = (key) => {
+    const tag = html.match(new RegExp(`<meta\\b[^>]*\\b(?:property|name)="${escapeRe(key)}"[^>]*>`))?.[0] ?? '';
+    assert.ok(tag, `meta ${key} is missing`);
+    return tag.match(/\bcontent="([^"]*)"/)?.[1] ?? '';
+  };
+
+  assert.equal(meta('og:site_name'), 'Emanuel Arias');
+  assert.equal(meta('og:image:width'), '1200');
+  assert.equal(meta('og:image:height'), '630');
+  assert.ok(meta('og:image:alt').trim().length > 0, 'og:image:alt is empty');
+  assert.equal(meta('twitter:title'), 'Emanuel Arias — Desarrollador de software');
+  assert.ok(meta('twitter:description').trim().length > 0, 'twitter:description is empty');
+  assert.equal(meta('twitter:image'), 'https://emanuel.tinku.ar/og.png');
+  assert.ok(meta('twitter:image:alt').trim().length > 0, 'twitter:image:alt is empty');
+});
+
+test('theme-color meta follows the active theme', () => {
+  const tag = html.match(/<meta\b[^>]*\bid="theme-color"[^>]*>/)?.[0] ?? '';
+  assert.ok(tag, 'theme-color meta with id="theme-color" is missing');
+  assert.match(tag, /\bname="theme-color"/);
+  assert.match(tag, /\bcontent="#0d0e10"/);
+
+  // The pre-paint script sets the meta color from the stored theme.
+  const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+    .filter((m) => !/type="application\/ld\+json"/.test(m[0].slice(0, m[0].indexOf('>'))))
+    .map((m) => m[1]);
+  const hasThemeColorUpdate = inlineScripts.some(
+    (src) => src.includes('theme-color') && src.includes('#f7f3ea'),
+  );
+  assert.ok(hasThemeColorUpdate, 'pre-paint theme script does not update theme-color');
+
+  const bundles = readdirSync(distUrl('_astro'))
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => readDist(`_astro/${name}`));
+  assert.ok(
+    bundles.some(
+      (src) => src.includes('theme-color') && src.includes('#f7f3ea') && src.includes('#0d0e10'),
+    ),
+    'client script does not update theme-color when toggling themes',
+  );
+});
+
+test('robots.txt allows crawling and points to the sitemap', () => {
+  assert.ok(existsSync(distUrl('robots.txt')), 'dist/robots.txt is missing');
+  const robots = readDist('robots.txt');
+  assert.match(robots, /User-agent:\s*\*/i);
+  assert.match(robots, /Allow:\s*\//i);
+  assert.match(robots, /Sitemap:\s*https:\/\/emanuel\.tinku\.ar\/sitemap\.xml/);
+  assert.ok(robots.endsWith('\n'), 'robots.txt must end with a newline');
+});
+
+test('sitemap.xml lists the site URL', () => {
+  assert.ok(existsSync(distUrl('sitemap.xml')), 'dist/sitemap.xml is missing');
+  const sitemap = readDist('sitemap.xml');
+  assert.match(
+    sitemap,
+    /<urlset\b[^>]*\bxmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/,
+  );
+  assert.match(sitemap, /<loc>https:\/\/emanuel\.tinku\.ar\/<\/loc>/);
+  assert.match(sitemap, /<lastmod>2026-12-29<\/lastmod>/);
+});
+
+test('JSON-LD graph describes the Person and WebSite', () => {
+  const blocks = [
+    ...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+  ];
+  assert.equal(blocks.length, 1, 'expected exactly one JSON-LD block');
+
+  const data = JSON.parse(blocks[0][1]);
+  const graph = Array.isArray(data['@graph']) ? data['@graph'] : [];
+  assert.ok(graph.length >= 2, 'JSON-LD @graph is missing nodes');
+
+  const person = graph.find((node) => node['@type'] === 'Person');
+  assert.ok(person, 'JSON-LD is missing a Person node');
+  assert.equal(person.name, 'Emanuel Arias');
+  assert.equal(person.jobTitle, 'Desarrollador de software');
+  assert.equal(person.url, 'https://emanuel.tinku.ar/');
+  assert.equal(person.image, 'https://emanuel.tinku.ar/og.png');
+  assert.equal(person.email, 'mailto:arias.emanuel@gmail.com');
+  assert.equal(person.address?.addressLocality, 'Tandil');
+  assert.equal(person.address?.addressRegion, 'Buenos Aires');
+  assert.equal(person.address?.addressCountry, 'AR');
+  assert.ok(
+    Array.isArray(person.sameAs) &&
+      person.sameAs.includes('https://github.com/manuarias') &&
+      person.sameAs.includes('https://www.linkedin.com/in/ariasemanuel'),
+    'Person.sameAs is missing profiles',
+  );
+  assert.ok(
+    Array.isArray(person.knowsAbout) && person.knowsAbout.length > 0,
+    'Person.knowsAbout is empty',
+  );
+
+  const site = graph.find((node) => node['@type'] === 'WebSite');
+  assert.ok(site, 'JSON-LD is missing a WebSite node');
+  assert.equal(site.name, 'Emanuel Arias');
+  assert.equal(site.url, 'https://emanuel.tinku.ar/');
+  assert.equal(site.inLanguage, 'es');
+});
+
+test('icons are generated and linked in the head', () => {
+  assert.match(html, /<link\b[^>]*\brel="apple-touch-icon"[^>]*\bhref="\/apple-touch-icon\.png"/);
+  assert.match(html, /<link\b[^>]*\brel="icon"[^>]*\bhref="\/favicon\.ico"[^>]*\bsizes="any"/);
+  assert.match(html, /<link\b[^>]*\bhref="\/favicon\.svg"/);
+
+  assert.ok(existsSync(distUrl('apple-touch-icon.png')), 'apple-touch-icon.png is missing');
+  const png = readFileSync(distUrl('apple-touch-icon.png'));
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  assert.equal(png.readUInt32BE(16), 180, 'apple-touch-icon.png width');
+  assert.equal(png.readUInt32BE(20), 180, 'apple-touch-icon.png height');
+
+  assert.ok(existsSync(distUrl('favicon.ico')), 'favicon.ico is missing');
+  const ico = readFileSync(distUrl('favicon.ico'));
+  assert.equal(ico.readUInt16LE(0), 0, 'favicon.ico reserved field');
+  assert.equal(ico.readUInt16LE(2), 1, 'favicon.ico type must be 1 (icon)');
+  const count = ico.readUInt16LE(4);
+  const sizes = [];
+  for (let i = 0; i < count; i += 1) {
+    const offset = 6 + i * 16;
+    sizes.push(ico[offset] === 0 ? 256 : ico[offset]);
+  }
+  assert.deepEqual(sizes.sort((a, b) => a - b), [16, 32, 48]);
+});
+
+test('custom 404 page is built', () => {
+  assert.ok(existsSync(distUrl('404.html')), 'dist/404.html is missing');
+  const page = readDist('404.html');
+  assert.match(page, /<html\b[^>]*\blang="es"/);
+  assert.match(page, /<html\b[^>]*\bdata-theme="dark"/);
+  assert.match(page, /<title>404 — Emanuel Arias<\/title>/);
+  assert.ok(page.includes('404'));
+  assert.ok(page.includes('Esta página no existe.'), 'Spanish 404 line is missing');
+  assert.ok(page.includes("This page doesn't exist."), 'English 404 line is missing');
+  assert.match(page, /<a\b[^>]*\bhref="\/"[^>]*>/);
+  assert.ok(page.includes('Volver al inicio'), 'back home link is missing');
+  assert.match(page, /rel="stylesheet"|<style/);
+});
+
 test('all main section ids exist', () => {
   for (const id of ['experiencia', 'proyectos', 'sobre-mi', 'contacto']) {
     assert.match(html, new RegExp(`\\bid="${id}"`), `missing section #${id}`);
@@ -84,6 +227,24 @@ test('projects, external links and mailto are rendered', () => {
     html,
     /<a\b[^>]*\bhref="https:\/\/www\.linkedin\.com\/in\/ariasemanuel"[^>]*\brel="noopener"/,
   );
+});
+
+test('public GitHub repos are linked from the projects section', () => {
+  const repos = [
+    ['https://github.com/manuarias/taller-de-libros', 'Código de Taller de Libros en GitHub'],
+    ['https://github.com/manuarias/Correla-Voz---web', 'Código de Correla Voz en GitHub'],
+    ['https://github.com/manuarias/uber_helper_agent', 'Código de Uber Helper Agent en GitHub'],
+  ];
+  for (const [url, label] of repos) {
+    const href = html.match(new RegExp(`<a\\b[^>]*\\bhref="${escapeRe(url)}"[^>]*>`))?.[0];
+    assert.ok(href, `missing repo link ${url}`);
+    assert.match(href, /\brel="noopener"/, `repo link ${url} must use rel="noopener"`);
+    assert.match(href, /\bclass="repo"/, `repo link ${url} must use the secondary .repo style`);
+    assert.ok(href.includes(`aria-label="${label}"`), `repo link ${url} aria-label mismatch`);
+  }
+
+  assert.ok(!html.includes('github.com/manuarias/ayni'), 'Ayni repo is private and must not be linked');
+  assert.equal([...html.matchAll(/href="https:\/\/github\.com\/manuarias\//g)].length, 3);
 });
 
 test('theme and language toggle buttons exist', () => {

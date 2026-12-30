@@ -9,6 +9,49 @@ const description =
   'Sitio personal de Emanuel Arias, desarrollador de software: más de diez años de experiencia, sitios, aplicaciones, automatizaciones y agentes de IA.';
 const canonical = 'https://emanuel.tinku.ar/';
 const ogImage = 'https://emanuel.tinku.ar/og.png';
+const ogImageAlt =
+  'Portada de emanuel.tinku.ar: Emanuel Arias, desarrollador de software, sobre fondo oscuro';
+
+// Datos estructurados: solo lo verificable en el sitio (sin métricas ni fechas inventadas).
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': `${canonical}#person`,
+      name: 'Emanuel Arias',
+      jobTitle: 'Desarrollador de software',
+      url: canonical,
+      image: ogImage,
+      email: 'mailto:arias.emanuel@gmail.com',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: 'Tandil',
+        addressRegion: 'Buenos Aires',
+        addressCountry: 'AR',
+      },
+      sameAs: ['https://github.com/manuarias', 'https://www.linkedin.com/in/ariasemanuel'],
+      knowsAbout: [
+        'Desarrollo de software',
+        'Java',
+        'Spring Boot',
+        'PostgreSQL',
+        'Docker',
+        'n8n',
+        'Automatizaciones',
+        'Agentes de IA',
+      ],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${canonical}#website`,
+      name: 'Emanuel Arias',
+      url: canonical,
+      inLanguage: 'es',
+      publisher: { '@id': `${canonical}#person` },
+    },
+  ],
+};
 ---
 
 <!doctype html>
@@ -20,20 +63,33 @@ const ogImage = 'https://emanuel.tinku.ar/og.png';
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#0d0e10" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#0d0e10" id="theme-color" />
+    <meta property="og:site_name" content="Emanuel Arias" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:locale" content="es_AR" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <script is:inline>
       (function () {
         try {
           var stored = localStorage.getItem('theme');
           if (stored === 'light') {
             document.documentElement.setAttribute('data-theme', 'light');
+            var meta = document.getElementById('theme-color');
+            if (meta) meta.setAttribute('content', '#f7f3ea');
           }
         } catch (e) {}
       })();
@@ -48,8 +104,10 @@ const ogImage = 'https://emanuel.tinku.ar/og.png';
           <a href="#proyectos" data-t="nav.proj">{t['nav.proj']}</a>
           <a href="#sobre-mi" data-t="nav.about">{t['nav.about']}</a>
           <a href="#contacto" data-t="nav.contact">{t['nav.contact']}</a>
-          <button class="pill" id="theme" type="button" aria-label="Cambiar al tema claro">Papel</button>
-          <button class="pill" id="lang" type="button" aria-label="Switch to English">EN</button>
+          <div class="toggles">
+            <button class="pill" id="theme" type="button" aria-label="Cambiar al tema claro">Papel</button>
+            <button class="pill" id="lang" type="button" aria-label="Switch to English">EN</button>
+          </div>
         </nav>
       </header>
 
@@ -93,21 +151,47 @@ const ogImage = 'https://emanuel.tinku.ar/og.png';
           <div>
             <article class="proj">
               <h3>Ayni</h3>
-              <a class="out" href="https://ayni.tinku.ar" rel="noopener">ayni.tinku.ar</a>
+              <div class="proj-links">
+                <a class="out" href="https://ayni.tinku.ar" rel="noopener">ayni.tinku.ar</a>
+              </div>
               <p data-t="p1">{t['p1']}</p>
             </article>
             <article class="proj">
               <h3>Taller de Libros</h3>
-              <a class="out" href="https://taller-de-libros.tinku.ar" rel="noopener">taller-de-libros.tinku.ar</a>
+              <div class="proj-links">
+                <a class="out" href="https://taller-de-libros.tinku.ar" rel="noopener">taller-de-libros.tinku.ar</a>
+                <a
+                  class="repo"
+                  href="https://github.com/manuarias/taller-de-libros"
+                  rel="noopener"
+                  aria-label="Código de Taller de Libros en GitHub"
+                >GitHub ↗</a>
+              </div>
               <p data-t="p2">{t['p2']}</p>
             </article>
             <article class="proj">
               <h3>Correla Voz</h3>
-              <a class="out" href="https://www.murgacorrelavoz.com.ar/" rel="noopener">murgacorrelavoz.com.ar</a>
+              <div class="proj-links">
+                <a class="out" href="https://www.murgacorrelavoz.com.ar/" rel="noopener">murgacorrelavoz.com.ar</a>
+                <a
+                  class="repo"
+                  href="https://github.com/manuarias/Correla-Voz---web"
+                  rel="noopener"
+                  aria-label="Código de Correla Voz en GitHub"
+                >GitHub ↗</a>
+              </div>
               <p data-t="p3">{t['p3']}</p>
             </article>
             <article class="proj">
               <h3>Uber Helper Agent <span class="tag" data-t="p4tag">{t['p4tag']}</span></h3>
+              <div class="proj-links">
+                <a
+                  class="repo"
+                  href="https://github.com/manuarias/uber_helper_agent"
+                  rel="noopener"
+                  aria-label="Código de Uber Helper Agent en GitHub"
+                >GitHub ↗</a>
+              </div>
               <p data-t="p4">{t['p4']}</p>
             </article>
           </div>
@@ -146,6 +230,8 @@ const ogImage = 'https://emanuel.tinku.ar/og.png';
 
       const langBtn = document.getElementById('lang');
       const themeBtn = document.getElementById('theme');
+      const themeColorMeta = document.getElementById('theme-color');
+      const THEME_COLORS = { dark: '#0d0e10', light: '#f7f3ea' } as const;
 
       let lang: 'es' | 'en' = 'es';
       let theme: 'dark' | 'light' =
@@ -153,6 +239,7 @@ const ogImage = 'https://emanuel.tinku.ar/og.png';
 
       function applyTheme() {
         document.documentElement.setAttribute('data-theme', theme);
+        themeColorMeta?.setAttribute('content', THEME_COLORS[theme]);
         if (themeBtn) {
           themeBtn.textContent = theme === 'dark' ? 'Papel' : 'Noche';
           themeBtn.setAttribute(

@@ -9,6 +9,7 @@ Guía corta para agentes que trabajen en este repo. Es el sitio personal y portf
 - `design/` — artboards y definición de diseño (no se publica). El artboard elegido es `design/portfolio-emanuel/04-noche-papel.html`: ahí vive el **copy final**.
 - `scripts/release-tag.mjs` — calcula/crea el próximo tag semver desde los Conventional Commits.
 - `docs/flujo-de-trabajo.md` — ramas, commits y versiones, flujo de release, back-merge, hotfix, CI y deploy.
+- `docs/pendientes.md` — ideas y pendientes del sitio (analytics sin decidir, CV PDF, `/en/`, videos, `_headers`, accesibilidad).
 - `docs/ODD` — documentos de tarea (Specs/Tasks/Log) cuando aplique.
 - `.github/workflows/` — `ci.yml` (install + build en push/PR), `release.yml` (tag + GitHub Release en push a `main`), `back-merge.yml` (sincroniza `develop` desde `main`).
 - `astro.config.mjs` — `site: 'https://emanuel.tinku.ar'` y el plugin `tailwindcss()` de `@tailwindcss/vite`. `tsconfig.json` extiende `astro/tsconfigs/strict`.

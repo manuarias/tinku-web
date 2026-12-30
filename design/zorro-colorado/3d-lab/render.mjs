@@ -12,7 +12,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { FOX } from './fox-mesh.mjs';
 
@@ -25,22 +25,22 @@ const H = 800;
 const SS = 3;
 
 // --------------------------------------------------------------- vectorcitos
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-const norm = (a) => {
+export const norm = (a) => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const srgbToLin = (c) => [Math.pow(c[0], 2.2), Math.pow(c[1], 2.2), Math.pow(c[2], 2.2)];
-const linToSrgb = (c) => [
+export const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+export const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+export const srgbToLin = (c) => [Math.pow(c[0], 2.2), Math.pow(c[1], 2.2), Math.pow(c[2], 2.2)];
+export const linToSrgb = (c) => [
   Math.pow(clamp01(c[0]), 1 / 2.2),
   Math.pow(clamp01(c[1]), 1 / 2.2),
   Math.pow(clamp01(c[2]), 1 / 2.2),
@@ -49,12 +49,12 @@ const linToSrgb = (c) => [
 // ----------------------------------------------------- pliegues de papel
 // Aristas compartidas por dos triángulos cuya normal cambia > ~16°: son los
 // pliegues reales del papercraft (los quads planos no generan línea).
-const TRI_COUNT = FOX.triangles.length;
-const TRI_NORMALS = FOX.triangles.map((t) => {
+export const TRI_COUNT = FOX.triangles.length;
+export const TRI_NORMALS = FOX.triangles.map((t) => {
   const p0 = FOX.vertices[t.a], p1 = FOX.vertices[t.b], p2 = FOX.vertices[t.c];
   return norm(cross(sub(p1, p0), sub(p2, p0)));
 });
-const CREASES = (() => {
+export const CREASES = (() => {
   const map = new Map();
   FOX.triangles.forEach((t, i) => {
     for (const [a, b] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]]) {
@@ -73,8 +73,8 @@ const CREASES = (() => {
   }
   return out;
 })();
-const CREASE_W = 1.05;    // ancho en píxeles de supersampling (~0.35 px finales)
-const CREASE_DARK = 0.80; // cuánto oscurece el pliegue
+export const CREASE_W = 1.05;    // ancho en píxeles de supersampling (~0.35 px finales)
+export const CREASE_DARK = 0.80; // cuánto oscurece el pliegue
 
 // ------------------------------------------------------------------ cámara
 
@@ -108,16 +108,16 @@ function project(cam, p) {
 }
 
 // ------------------------------------------------------------------ luces
-const KEY_DIR = norm([-0.42, 0.70, 0.58]);   // luz principal: arriba-izquierda-frente
-const FILL_DIR = norm([0.68, 0.16, 0.72]);   // relleno: derecha-frente
-const BOUNCE_DIR = [0, -1, 0];               // rebote cálido del piso
-const KEY_TINT = [1.0, 0.965, 0.90];
-const FILL_TINT = [1.0, 0.93, 0.86];
-const AMB_TINT = [1.0, 0.925, 0.835];
-const BOUNCE_TINT = [1.0, 0.72, 0.45];
-const AMB = 0.46, KEY = 0.58, FILL = 0.18, BOUNCE = 0.08;
+export const KEY_DIR = norm([-0.42, 0.70, 0.58]);   // luz principal: arriba-izquierda-frente
+export const FILL_DIR = norm([0.68, 0.16, 0.72]);   // relleno: derecha-frente
+export const BOUNCE_DIR = [0, -1, 0];               // rebote cálido del piso
+export const KEY_TINT = [1.0, 0.965, 0.90];
+export const FILL_TINT = [1.0, 0.93, 0.86];
+export const AMB_TINT = [1.0, 0.925, 0.835];
+export const BOUNCE_TINT = [1.0, 0.72, 0.45];
+export const AMB = 0.46, KEY = 0.58, FILL = 0.18, BOUNCE = 0.08;
 
-const faceJitter = (i) => {
+export const faceJitter = (i) => {
   const h = Math.sin((i + 1) * 12.9898) * 43758.5453;
   return 1 + ((h - Math.floor(h)) - 0.5) * 0.05;
 };
@@ -385,14 +385,14 @@ function pngChunk(type, data) {
   crc.writeUInt32BE(crc32(body), 0);
   return Buffer.concat([len, body, crc]);
 }
-function encodePNG(w, h, rgb) {
+export function encodePNG(w, h, rgb, channels = 3) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
   ihdr.writeUInt32BE(h, 4);
   ihdr[8] = 8;  // bit depth
-  ihdr[9] = 2;  // color type RGB
+  ihdr[9] = channels === 4 ? 6 : 2;  // color type: 2 = RGB, 6 = RGBA
   ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  const stride = w * 3;
+  const stride = w * channels;
   const raw = Buffer.alloc((stride + 1) * h);
   for (let y = 0; y < h; y++) {
     raw[y * (stride + 1)] = 0; // filtro none
@@ -475,4 +475,5 @@ function main() {
   console.log(`total: ${Date.now() - t0} ms`);
 }
 
-main();
+// Solo corre el render de vistas cuando se ejecuta este archivo directamente.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

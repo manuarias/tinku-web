@@ -1,0 +1,54 @@
+{
+  "format": "fox-proxy-mesh v1",
+  "bin": "fox-proxy-mesh.bin",
+  "layout": {
+    "header": "u16 vertexCount, u16 indexCount (little-endian)",
+    "vertices": "int16[vertexCount*3] = p * 32767 (atributo p normalizado, como collie.bin)",
+    "indices": "u16[indexCount], 3 por triángulo",
+    "bytes": 50380
+  },
+  "vertexCount": 2800,
+  "indexCount": 16788,
+  "triangleCount": 5596,
+  "space": "model-p: es el atributo `p` del shader; q = p * 440",
+  "qScale": 440,
+  "worldToP": "p = world - [0, 0.6045, 0]",
+  "pToWorld": "world = p + [0, 0.6045, 0]",
+  "worldToQ": "q = world * 440 + [0, -265.98, 0] = p * 440",
+  "boundsP": {
+    "min": [
+      -0.385,
+      -0.604,
+      -0.356
+    ],
+    "max": [
+      0.551,
+      0.716,
+      0.407
+    ]
+  },
+  "boundsQ": {
+    "min": [
+      -169.4,
+      -265.98,
+      -156.668
+    ],
+    "max": [
+      242.44,
+      314.82,
+      179.29
+    ]
+  },
+  "grid": {
+    "cell": 0.024,
+    "cols": 42,
+    "rows": 58,
+    "includedCells": 1279,
+    "activeNodes": 1400,
+    "rimEdges": 240,
+    "zPadFront": 0.006,
+    "zPadBack": 0.006,
+    "note": "cáscara cerrada: tapa frontal (z máximo) + tapa trasera (z mínimo) + canto; una celda entra si su subgrilla 5×5 toca la silueta"
+  },
+  "atlas": "ver fox-atlas.json (mismo directorio)"
+}

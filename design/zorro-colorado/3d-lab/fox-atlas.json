@@ -1,0 +1,940 @@
+{
+  "format": "fox-atlas v1",
+  "atlas": "renders/atlas/fox-atlas.png",
+  "strip": "renders/atlas/strip.png",
+  "frame": {
+    "w": 360,
+    "h": 305
+  },
+  "grid": {
+    "cols": 8,
+    "rows": 5
+  },
+  "yawCount": 40,
+  "yawStepDeg": 9,
+  "yawIndex": "frame k = cámara a azimut +9k° (0 = frente, 5 = 45°, 10 = 90° perfil, 20 = 180° espalda, 30 = 270°); coincide con el signo de giro del collie (t = -k*2π/40)",
+  "atlasSize": [
+    2880,
+    1525
+  ],
+  "rgba": "PNG RGBA recta (no premultiplicada): RGB = color papercraft, A = cobertura. Usar A >= 0.5 como máscara de silueta (no hay canal de índice como en el collie)",
+  "elevationDeg": 8,
+  "camera": {
+    "kind": "orthographic",
+    "formula": "t = -k*2π/40; X = q.x*cos t + q.z*sin t; Z = -q.x*sin t + q.z*cos t; Y = q.y*cos(8°) - Z*sin(8°)",
+    "uvPx": "u = (X + 420)/840 * frameW ; v = (380 - Y)/712 * frameH  (v hacia abajo, origen del frame arriba-izquierda)",
+    "frameCell": "cx = mod(k, 8) * frameW ; cy = floor(k / 8) * frameH",
+    "atlasUv": "atlasUV = (cx + u) / atlasW ; (cy + v) / atlasH  (con NEAREST, como el collie)",
+    "note": "el mismo signo de giro que el shader del collie: con giro=0 el fragment shader muestrea k=0 (frente)"
+  },
+  "window": {
+    "xMin": -420,
+    "xMax": 420,
+    "yTop": 380,
+    "ySpan": 712
+  },
+  "qMapping": {
+    "scale": 440,
+    "yOffsetQ": -265.98,
+    "formula": "q = p * 440",
+    "pToWorld": "world = p + [0, 0.6045, 0]   (p es el atributo `p` de la malla proxy)",
+    "worldToQ": "q = world * 440 + [0, -265.98, 0]",
+    "worldToP": "p = world - [0, 0.6045, 0]",
+    "reason": "el zorro mide 1.318 de alto (580 en q): el corrimiento vertical lo centra en la ventana de 712 (y ∈ [-332, 380]) del lookup"
+  },
+  "proxy": {
+    "bin": "fox-proxy-mesh.bin",
+    "meta": "fox-proxy-mesh.json",
+    "note": "misma convención: q = p * 440"
+  },
+  "source": {
+    "mesh": "fox-mesh.mjs",
+    "vertices": 271,
+    "triangles": 467,
+    "supersampling": 3,
+    "crease": {
+      "widthSsPx": 0.75,
+      "darken": 0.82,
+      "thresholdDeg": 16
+    },
+    "lighting": "cámara-relativa: luces de render.mjs (KEY/FILL/BOUNCE) rotadas con la vista en cada frame"
+  },
+  "frames": [
+    {
+      "k": 0,
+      "yawDeg": 0,
+      "coveragePx": 25009
+    },
+    {
+      "k": 1,
+      "yawDeg": 9,
+      "coveragePx": 24556
+    },
+    {
+      "k": 2,
+      "yawDeg": 18,
+      "coveragePx": 24236
+    },
+    {
+      "k": 3,
+      "yawDeg": 27,
+      "coveragePx": 24029
+    },
+    {
+      "k": 4,
+      "yawDeg": 36,
+      "coveragePx": 23554
+    },
+    {
+      "k": 5,
+      "yawDeg": 45,
+      "coveragePx": 23103
+    },
+    {
+      "k": 6,
+      "yawDeg": 54,
+      "coveragePx": 22744
+    },
+    {
+      "k": 7,
+      "yawDeg": 63,
+      "coveragePx": 22201
+    },
+    {
+      "k": 8,
+      "yawDeg": 72,
+      "coveragePx": 21606
+    },
+    {
+      "k": 9,
+      "yawDeg": 81,
+      "coveragePx": 21225
+    },
+    {
+      "k": 10,
+      "yawDeg": 90,
+      "coveragePx": 20812
+    },
+    {
+      "k": 11,
+      "yawDeg": 99,
+      "coveragePx": 20719
+    },
+    {
+      "k": 12,
+      "yawDeg": 108,
+      "coveragePx": 20849
+    },
+    {
+      "k": 13,
+      "yawDeg": 117,
+      "coveragePx": 21642
+    },
+    {
+      "k": 14,
+      "yawDeg": 126,
+      "coveragePx": 22310
+    },
+    {
+      "k": 15,
+      "yawDeg": 135,
+      "coveragePx": 22962
+    },
+    {
+      "k": 16,
+      "yawDeg": 144,
+      "coveragePx": 23771
+    },
+    {
+      "k": 17,
+      "yawDeg": 153,
+      "coveragePx": 24351
+    },
+    {
+      "k": 18,
+      "yawDeg": 162,
+      "coveragePx": 24647
+    },
+    {
+      "k": 19,
+      "yawDeg": 171,
+      "coveragePx": 24711
+    },
+    {
+      "k": 20,
+      "yawDeg": 180,
+      "coveragePx": 24739
+    },
+    {
+      "k": 21,
+      "yawDeg": 189,
+      "coveragePx": 24285
+    },
+    {
+      "k": 22,
+      "yawDeg": 198,
+      "coveragePx": 23982
+    },
+    {
+      "k": 23,
+      "yawDeg": 207,
+      "coveragePx": 23649
+    },
+    {
+      "k": 24,
+      "yawDeg": 216,
+      "coveragePx": 23030
+    },
+    {
+      "k": 25,
+      "yawDeg": 225,
+      "coveragePx": 22338
+    },
+    {
+      "k": 26,
+      "yawDeg": 234,
+      "coveragePx": 21893
+    },
+    {
+      "k": 27,
+      "yawDeg": 243,
+      "coveragePx": 21642
+    },
+    {
+      "k": 28,
+      "yawDeg": 252,
+      "coveragePx": 21060
+    },
+    {
+      "k": 29,
+      "yawDeg": 261,
+      "coveragePx": 20634
+    },
+    {
+      "k": 30,
+      "yawDeg": 270,
+      "coveragePx": 20372
+    },
+    {
+      "k": 31,
+      "yawDeg": 279,
+      "coveragePx": 20535
+    },
+    {
+      "k": 32,
+      "yawDeg": 288,
+      "coveragePx": 20979
+    },
+    {
+      "k": 33,
+      "yawDeg": 297,
+      "coveragePx": 21926
+    },
+    {
+      "k": 34,
+      "yawDeg": 306,
+      "coveragePx": 22815
+    },
+    {
+      "k": 35,
+      "yawDeg": 315,
+      "coveragePx": 23539
+    },
+    {
+      "k": 36,
+      "yawDeg": 324,
+      "coveragePx": 24309
+    },
+    {
+      "k": 37,
+      "yawDeg": 333,
+      "coveragePx": 24910
+    },
+    {
+      "k": 38,
+      "yawDeg": 342,
+      "coveragePx": 25096
+    },
+    {
+      "k": 39,
+      "yawDeg": 351,
+      "coveragePx": 25133
+    }
+  ],
+  "regions": {
+    "note": "Coordenadas en espacio q (= world*440 + [0,-265.98,0]). Para el shader de gestos tipo collie: usar q para las regiones (cabeza, orejas, patas, cola) tal cual.",
+    "groundY": -265.98,
+    "topEarTipY": 313.94,
+    "neckY": 28.82,
+    "head": {
+      "worldMin": [
+        -0.385,
+        0.686,
+        -0.176
+      ],
+      "worldMax": [
+        0.385,
+        1.318,
+        0.402
+      ],
+      "qMin": [
+        -169.4,
+        35.86,
+        -77.44
+      ],
+      "qMax": [
+        169.4,
+        313.94,
+        176.88
+      ]
+    },
+    "headCenter": {
+      "world": [
+        0,
+        0.876,
+        0.04
+      ],
+      "q": [
+        -0.161,
+        119.478,
+        17.545
+      ]
+    },
+    "earLineY": {
+      "baseY": 143.22,
+      "topY": 204.82,
+      "tipY": 313.94
+    },
+    "ears": {
+      "left": {
+        "worldMin": [
+          -0.258,
+          0.93,
+          -0.05
+        ],
+        "worldMax": [
+          -0.05,
+          1.318,
+          0.1
+        ],
+        "qMin": [
+          -113.52,
+          143.22,
+          -22
+        ],
+        "qMax": [
+          -22,
+          313.94,
+          44
+        ]
+      },
+      "right": {
+        "worldMin": [
+          0.05,
+          0.93,
+          -0.05
+        ],
+        "worldMax": [
+          0.258,
+          1.318,
+          0.1
+        ],
+        "qMin": [
+          22,
+          143.22,
+          -22
+        ],
+        "qMax": [
+          113.52,
+          313.94,
+          44
+        ]
+      }
+    },
+    "eyes": {
+      "left": {
+        "world": [
+          -0.142,
+          0.849,
+          0.246
+        ],
+        "q": [
+          -62.435,
+          107.599,
+          108.204
+        ]
+      },
+      "right": {
+        "world": [
+          0.142,
+          0.849,
+          0.246
+        ],
+        "q": [
+          62.435,
+          107.599,
+          108.204
+        ]
+      }
+    },
+    "nose": {
+      "center": {
+        "world": [
+          0,
+          0.794,
+          0.373
+        ],
+        "q": [
+          0.068,
+          83.414,
+          163.973
+        ]
+      },
+      "bounds": {
+        "worldMin": [
+          -0.068,
+          0.758,
+          0.31
+        ],
+        "worldMax": [
+          0.068,
+          0.816,
+          0.402
+        ],
+        "qMin": [
+          -29.92,
+          67.54,
+          136.4
+        ],
+        "qMax": [
+          29.92,
+          93.06,
+          176.88
+        ]
+      }
+    },
+    "frontLegs": {
+      "left": {
+        "worldMin": [
+          -0.209,
+          0,
+          0.042
+        ],
+        "worldMax": [
+          -0.057,
+          0.545,
+          0.346
+        ],
+        "qMin": [
+          -91.96,
+          -265.98,
+          18.48
+        ],
+        "qMax": [
+          -25.08,
+          -26.18,
+          152.328
+        ]
+      },
+      "right": {
+        "worldMin": [
+          0.057,
+          0,
+          0.042
+        ],
+        "worldMax": [
+          0.209,
+          0.545,
+          0.346
+        ],
+        "qMin": [
+          25.08,
+          -265.98,
+          18.48
+        ],
+        "qMax": [
+          91.96,
+          -26.18,
+          152.328
+        ]
+      }
+    },
+    "tailBall": {
+      "centerWorld": [
+        0.385,
+        0.16,
+        0.095
+      ],
+      "centerQ": [
+        169.4,
+        -195.58,
+        41.8
+      ],
+      "radiusQ": 70.4,
+      "bounds": {
+        "worldMin": [
+          0.229,
+          0.029,
+          -0.05
+        ],
+        "worldMax": [
+          0.541,
+          0.291,
+          0.24
+        ],
+        "qMin": [
+          100.948,
+          -253.134,
+          -21.872
+        ],
+        "qMax": [
+          237.852,
+          -138.026,
+          105.472
+        ]
+      }
+    },
+    "tailRoot": {
+      "pathWorld": [
+        [
+          0.055,
+          0.13,
+          -0.235
+        ],
+        [
+          0.15,
+          0.108,
+          -0.298
+        ],
+        [
+          0.285,
+          0.084,
+          -0.286
+        ],
+        [
+          0.375,
+          0.072,
+          -0.2
+        ],
+        [
+          0.412,
+          0.075,
+          -0.085
+        ],
+        [
+          0.4,
+          0.112,
+          0.034
+        ]
+      ],
+      "pathQ": [
+        [
+          24.2,
+          -208.78,
+          -103.4
+        ],
+        [
+          66,
+          -218.46,
+          -131.12
+        ],
+        [
+          125.4,
+          -229.02,
+          -125.84
+        ],
+        [
+          165,
+          -234.3,
+          -88
+        ],
+        [
+          181.28,
+          -232.98,
+          -37.4
+        ],
+        [
+          176,
+          -216.7,
+          14.96
+        ]
+      ],
+      "bounds": {
+        "worldMin": [
+          0.031,
+          0.008,
+          -0.353
+        ],
+        "worldMax": [
+          0.498,
+          0.167,
+          0.04
+        ],
+        "qMin": [
+          13.5,
+          -262.46,
+          -155.176
+        ],
+        "qMax": [
+          218.906,
+          -192.324,
+          17.785
+        ]
+      }
+    },
+    "body": {
+      "worldMin": [
+        -0.298,
+        0,
+        -0.318
+      ],
+      "worldMax": [
+        0.298,
+        0.685,
+        0.232
+      ],
+      "qMin": [
+        -131.085,
+        -265.98,
+        -139.92
+      ],
+      "qMax": [
+        131.085,
+        35.42,
+        102.08
+      ]
+    },
+    "bib": {
+      "worldMin": [
+        -0.158,
+        0.12,
+        0.12
+      ],
+      "worldMax": [
+        0.158,
+        0.658,
+        0.274
+      ],
+      "qMin": [
+        -69.52,
+        -213.18,
+        52.669
+      ],
+      "qMax": [
+        69.52,
+        23.54,
+        120.605
+      ]
+    },
+    "partsQ": {
+      "body": {
+        "worldMin": [
+          -0.298,
+          0,
+          -0.318
+        ],
+        "worldMax": [
+          0.298,
+          0.685,
+          0.232
+        ],
+        "qMin": [
+          -131.085,
+          -265.98,
+          -139.92
+        ],
+        "qMax": [
+          131.085,
+          35.42,
+          102.08
+        ]
+      },
+      "bib": {
+        "worldMin": [
+          -0.158,
+          0.12,
+          0.12
+        ],
+        "worldMax": [
+          0.158,
+          0.658,
+          0.274
+        ],
+        "qMin": [
+          -69.52,
+          -213.18,
+          52.669
+        ],
+        "qMax": [
+          69.52,
+          23.54,
+          120.605
+        ]
+      },
+      "leg-right": {
+        "worldMin": [
+          0.057,
+          0,
+          0.042
+        ],
+        "worldMax": [
+          0.209,
+          0.545,
+          0.346
+        ],
+        "qMin": [
+          25.08,
+          -265.98,
+          18.48
+        ],
+        "qMax": [
+          91.96,
+          -26.18,
+          152.328
+        ]
+      },
+      "leg-left": {
+        "worldMin": [
+          -0.209,
+          0,
+          0.042
+        ],
+        "worldMax": [
+          -0.057,
+          0.545,
+          0.346
+        ],
+        "qMin": [
+          -91.96,
+          -265.98,
+          18.48
+        ],
+        "qMax": [
+          -25.08,
+          -26.18,
+          152.328
+        ]
+      },
+      "hind-right": {
+        "worldMin": [
+          0.167,
+          0,
+          0.09
+        ],
+        "worldMax": [
+          0.277,
+          0.058,
+          0.262
+        ],
+        "qMin": [
+          73.48,
+          -265.98,
+          39.6
+        ],
+        "qMax": [
+          121.88,
+          -240.46,
+          115.28
+        ]
+      },
+      "hind-left": {
+        "worldMin": [
+          -0.277,
+          0,
+          0.09
+        ],
+        "worldMax": [
+          -0.167,
+          0.058,
+          0.262
+        ],
+        "qMin": [
+          -121.88,
+          -265.98,
+          39.6
+        ],
+        "qMax": [
+          -73.48,
+          -240.46,
+          115.28
+        ]
+      },
+      "head": {
+        "worldMin": [
+          -0.385,
+          0.686,
+          -0.176
+        ],
+        "worldMax": [
+          0.385,
+          1.1,
+          0.372
+        ],
+        "qMin": [
+          -169.4,
+          35.86,
+          -77.44
+        ],
+        "qMax": [
+          169.4,
+          218.02,
+          163.68
+        ]
+      },
+      "nose": {
+        "worldMin": [
+          -0.068,
+          0.758,
+          0.31
+        ],
+        "worldMax": [
+          0.068,
+          0.816,
+          0.402
+        ],
+        "qMin": [
+          -29.92,
+          67.54,
+          136.4
+        ],
+        "qMax": [
+          29.92,
+          93.06,
+          176.88
+        ]
+      },
+      "eye-right": {
+        "worldMin": [
+          0.11,
+          0.817,
+          0.218
+        ],
+        "worldMax": [
+          0.17,
+          0.879,
+          0.269
+        ],
+        "qMin": [
+          48.44,
+          93.304,
+          95.82
+        ],
+        "qMax": [
+          74.76,
+          120.976,
+          118.357
+        ]
+      },
+      "eye-left": {
+        "worldMin": [
+          -0.17,
+          0.817,
+          0.218
+        ],
+        "worldMax": [
+          -0.11,
+          0.879,
+          0.269
+        ],
+        "qMin": [
+          -74.76,
+          93.304,
+          95.82
+        ],
+        "qMax": [
+          -48.44,
+          120.976,
+          118.357
+        ]
+      },
+      "ear-right": {
+        "worldMin": [
+          0.05,
+          0.93,
+          -0.05
+        ],
+        "worldMax": [
+          0.258,
+          1.318,
+          0.1
+        ],
+        "qMin": [
+          22,
+          143.22,
+          -22
+        ],
+        "qMax": [
+          113.52,
+          313.94,
+          44
+        ]
+      },
+      "ear-left": {
+        "worldMin": [
+          -0.258,
+          0.93,
+          -0.05
+        ],
+        "worldMax": [
+          -0.05,
+          1.318,
+          0.1
+        ],
+        "qMin": [
+          -113.52,
+          143.22,
+          -22
+        ],
+        "qMax": [
+          -22,
+          313.94,
+          44
+        ]
+      },
+      "tail-root": {
+        "worldMin": [
+          0.031,
+          0.008,
+          -0.353
+        ],
+        "worldMax": [
+          0.498,
+          0.167,
+          0.04
+        ],
+        "qMin": [
+          13.5,
+          -262.46,
+          -155.176
+        ],
+        "qMax": [
+          218.906,
+          -192.324,
+          17.785
+        ]
+      },
+      "tail-ball": {
+        "worldMin": [
+          0.229,
+          0.029,
+          -0.05
+        ],
+        "worldMax": [
+          0.541,
+          0.291,
+          0.24
+        ],
+        "qMin": [
+          100.948,
+          -253.134,
+          -21.872
+        ],
+        "qMax": [
+          237.852,
+          -138.026,
+          105.472
+        ]
+      }
+    }
+  }
+}

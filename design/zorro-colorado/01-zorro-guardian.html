@@ -21,7 +21,7 @@
     --fox-gold:#ffb24d;
     --fox-brown:#824a28;
     --fox-dark:#4a2c1b;
-    --fox-shadow:rgba(0,0,0,.38);
+    --fox-shadow:rgba(70,34,14,.62);
     --serif:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
     --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
   }
@@ -34,7 +34,7 @@
     --muted:#6b6257;
     --rule:#ddd5c6;
     --accent:#8a3418;
-    --fox-shadow:rgba(30,27,22,.16);
+    --fox-shadow:rgba(112,62,30,.30);
   }
   *{box-sizing:border-box}
   html{background:var(--bg);scroll-behavior:smooth}
@@ -89,6 +89,11 @@
   .b4{fill:#62341f;stroke:#62341f}
   .d1{fill:#4b2b19;stroke:#4b2b19}
   .smileEye{fill:none;stroke:#4b2b19;stroke-width:4.5;stroke-linecap:round}
+  .fox-svg #foxRoot{filter:url(#paperFibre)}
+  .fox-svg .lyr{filter:url(#card) drop-shadow(1.6px 3.2px 2.4px rgba(72,34,14,.34))}
+  .fox-svg .lyr-sm{filter:url(#card) drop-shadow(.8px 1.6px 1.2px rgba(72,34,14,.30))}
+  .fox-svg .soft-layer{filter:drop-shadow(.7px 1.3px 1px rgba(72,34,14,.38))}
+  .fox-svg .face-layer{filter:drop-shadow(.6px 1.1px .8px rgba(60,28,12,.42))}
 
   section[id]{scroll-margin-top:24px}
   .sec{display:grid;grid-template-columns:190px 1fr;gap:36px;padding:52px 0 60px;border-bottom:1px solid var(--rule)}
@@ -207,10 +212,32 @@
         </div>
         <button class="fox-btn" id="foxBtn" type="button" aria-label="Zorro colorado de papel: arrastralo o usá las flechas para inclinarlo; hacé clic o presioná Enter para que salte" data-ta="aria.fox">
 <svg class="fox-svg" id="foxSvg" viewBox="0 0 520 640" aria-hidden="true" focusable="false">
-            <ellipse id="foxShadow" cx="268" cy="624" rx="200" ry="14" fill="var(--fox-shadow)"/>
+            <defs>
+              <filter id="paperFibre" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.9 0.6" numOctaves="1" seed="11" result="n"/>
+                <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.93  0 0 0 0 0.89  0 0 0 0 0.82  0 0 0 0.16 0" result="tint"/>
+                <feComposite in="tint" in2="SourceGraphic" operator="in" result="t"/>
+                <feBlend in="SourceGraphic" in2="t" mode="multiply"/>
+              </filter>
+              <filter id="card" x="-8%" y="-8%" width="116%" height="116%">
+                <feMorphology in="SourceAlpha" operator="dilate" radius="0.7" result="dil"/>
+                <feFlood flood-color="#5a3320" flood-opacity="0.82" result="ink"/>
+                <feComposite in="ink" in2="dil" operator="in" result="edge"/>
+                <feMorphology in="SourceAlpha" operator="erode" radius="1.1" result="er"/>
+                <feOffset in="er" dx="1.5" dy="1.9" result="away"/>
+                <feComposite in="er" in2="away" operator="out" result="strip"/>
+                <feFlood flood-color="#ffeed4" flood-opacity="0.5" result="lip"/>
+                <feComposite in="lip" in2="strip" operator="in" result="lit"/>
+                <feMerge><feMergeNode in="edge"/><feMergeNode in="SourceGraphic"/><feMergeNode in="lit"/></feMerge>
+              </filter>
+            </defs>
+            <g id="foxShadow">
+              <ellipse cx="268" cy="626" rx="208" ry="17" fill="var(--fox-shadow)" style="filter:blur(8px)"/>
+              <ellipse cx="252" cy="627" rx="148" ry="7" fill="var(--fox-shadow)" style="filter:blur(2.5px)"/>
+            </g>
             <g id="foxRoot">
               <!-- ===== de pie ===== -->
-              <g id="standGroup" style="opacity:0">
+              <g id="standGroup" class="lyr" style="display:none">
                 <polygon class="o3" points="128,398 138,360 168,344 230,340 300,348 356,360 392,388 404,424 398,462 370,484 320,482 262,476 200,472 156,468 134,440"/>
                 <polygon class="o2" points="138,360 168,344 214,348 196,392 154,398 128,400"/>
                 <polygon class="o1" points="168,344 230,340 250,370 214,388 196,392"/>
@@ -239,7 +266,7 @@
               </g>
 
               <!-- ===== sentado: cuerpo, peto y garra trasera ===== -->
-              <g id="bodySit">
+              <g id="bodySit" class="lyr">
                 <polygon class="o3" points="92,332 78,348 66,376 70,416 94,462 118,510 90,470 62,472 40,470 36,420 56,380 72,350"/>
                 <polygon class="o2" points="78,348 66,376 40,420 40,470 62,470 72,420"/>
                 <polygon class="o4" points="40,420 62,470 40,470 36,440"/>
@@ -262,24 +289,24 @@
                 <polygon class="w2" points="92,318 224,318 230,344 86,342"/>
                 <polygon class="w3" points="86,342 156,344 150,352 84,350"/>
                 <polygon class="w2" points="92,332 226,332 232,368 222,410 200,458 172,505 140,556 118,510 94,462 74,416 66,376 78,348"/>
-                <polygon class="w1" points="92,332 226,332 140,360"/>
-                <polygon class="w2" points="92,332 140,360 78,348"/>
-                <polygon class="w1" points="226,332 232,368 140,360"/>
-                <polygon class="w3" points="78,348 140,360 66,376"/>
-                <polygon class="w1" points="140,360 232,368 222,410"/>
-                <polygon class="w2" points="140,360 222,410 150,420"/>
-                <polygon class="w1" points="140,360 150,420 66,376"/>
+                <polygon class="w1" points="78,348 92,332 138,358"/>
+                <polygon class="w2" points="92,332 226,332 138,358"/>
+                <polygon class="w3" points="226,332 232,368 138,358"/>
+                <polygon class="w2" points="138,358 232,368 150,420"/>
+                <polygon class="w1" points="138,358 150,420 66,376"/>
                 <polygon class="w2" points="66,376 150,420 74,416"/>
-                <polygon class="w1" points="150,420 222,410 200,458"/>
-                <polygon class="w2" points="150,420 200,458 172,505"/>
-                <polygon class="w3" points="150,420 172,505 140,556"/>
-                <polygon class="w4" points="150,420 140,556 118,510"/>
+                <polygon class="w1" points="78,348 138,358 66,376"/>
+                <polygon class="w3" points="232,368 222,410 150,420"/>
+                <polygon class="w2" points="150,420 222,410 200,458"/>
+                <polygon class="w3" points="150,420 200,458 172,505"/>
+                <polygon class="w4" points="150,420 172,505 140,556"/>
+                <polygon class="w3" points="150,420 140,556 118,510"/>
                 <polygon class="w2" points="150,420 118,510 94,462"/>
                 <polygon class="w1" points="150,420 94,462 74,416"/>
               </g>
 
               <!-- ===== patas delanteras ===== -->
-              <g id="legFL">
+              <g id="legFL" class="lyr">
                 <polygon class="o3" points="40,470 90,468 96,548 46,552"/>
                 <polygon class="o1" points="48,472 74,470 78,520 52,524"/>
                 <polygon class="o2" points="74,470 90,468 96,548 78,520"/>
@@ -290,7 +317,7 @@
                 <polygon class="b1" points="40,604 98,600 96,612 42,614"/>
                 <polygon class="b4" points="36,614 96,612 102,622 44,626"/>
               </g>
-              <g id="legFR">
+              <g id="legFR" class="lyr">
                 <polygon class="o3" points="148,466 206,462 210,548 152,552"/>
                 <polygon class="o1" points="154,468 182,466 184,516 160,520"/>
                 <polygon class="o2" points="182,466 206,462 210,548 184,516"/>
@@ -303,7 +330,7 @@
               </g>
 
               <!-- ===== cola en bola ===== -->
-              <g id="tailBall">
+              <g id="tailBall" class="lyr">
                 <polygon class="o3" points="426,446 474,466 500,506 504,566 468,610 426,622 388,604 356,558 352,516 386,466"/>
                 <polygon class="w1" points="426,446 474,466 454,498 420,488"/>
                 <polygon class="w2" points="426,446 420,488 386,466"/>
@@ -323,8 +350,8 @@
               </g>
 
               <!-- ===== cabeza ===== -->
-              <g id="head">
-                <g id="earL">
+              <g id="head" class="lyr">
+                <g id="earL" class="lyr-sm">
                   <polygon class="b3" points="40,44 54,58 60,116 48,110 34,80"/>
                   <polygon class="b2" points="54,58 68,122 64,152 48,142 60,116"/>
                   <polygon class="o3" points="40,44 84,74 116,128 126,164 104,174 64,152 68,122 54,58"/>
@@ -333,7 +360,7 @@
                   <polygon class="o4" points="98,132 126,164 104,174 64,152 68,122"/>
                   <polygon class="o2" points="68,122 98,132 104,174 64,152"/>
                 </g>
-                <g id="earR">
+                <g id="earR" class="lyr-sm">
                   <polygon class="o2" points="302,40 322,74 288,60"/>
                   <polygon class="b2" points="288,60 322,74 322,118 314,146 288,154 266,128 268,84"/>
                   <polygon class="b3" points="302,48 318,84 316,120 304,96 292,66"/>
@@ -360,7 +387,7 @@
                   <polygon class="o2" points="262,196 284,210 272,236 240,242 224,226"/>
                   <polygon class="o3" points="150,246 196,246 240,242 224,226 176,234 128,232"/>
                 </g>
-                <g id="cheeks">
+                <g id="cheeks" class="soft-layer">
                   <polygon class="w2" points="14,264 60,238 100,240 108,236 98,252 122,284 84,298 56,286"/>
                   <polygon class="w1" points="14,264 58,238 96,240 72,260 40,270"/>
                   <polygon class="w2" points="96,240 108,236 98,252 122,284 84,298 72,260"/>
@@ -374,7 +401,7 @@
                   <polygon class="w2" points="120,288 150,284 162,300 140,316 118,306"/>
                   <polygon class="w3" points="140,316 162,300 176,318 150,330"/>
                 </g>
-                <g id="faceShift">
+                <g id="faceShift" class="face-layer">
                   <polygon class="o2" points="112,198 150,196 164,210 154,244 128,250 108,238"/>
                   <polygon class="o4" points="150,196 164,210 154,244 150,246 136,238 140,210"/>
                   <polygon class="o1" points="112,198 140,196 140,210 114,214"/>
@@ -604,7 +631,7 @@
   function smooth(a, b, x){ var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
   var cur = {
-    t: 0, sienta: 1, alza: 0, vy: 0, squash: 0,
+    t: 0, sienta: 1, sientaV: 0, alza: 0, vy: 0, wobble: 0,
     tilt: 0, headX: 0, headY: 0, faceX: 0, faceY: 0,
     earL: 0, earR: 0, paw: 0, tuck: 0, boca: 0, parpado: 0,
     cola: 0.12, fase: 0.5
@@ -715,30 +742,31 @@
     cur.boca = ez(cur.boca, tBoca, 10, dt);
     cur.parpado = ez(cur.parpado, tParpa, 24, dt);
     cur.tuck = ez(cur.tuck, tTuck, 9, dt);
-    cur.sienta = ez(cur.sienta, sientaGoal, 5.0, dt);
+    cur.sientaV += ((sientaGoal - cur.sienta) * 90 - cur.sientaV * 10.5) * dt;
+    cur.sienta += cur.sientaV * dt;
     cur.fase += dt * (1.4 + (cur.cola > 0.3 ? 2.2 : 0.4));
   }
 
   function drawFox(){
-    var sit = cur.sienta;
-    var stand = 1 - sit;
-    var sitOp = smooth(0.3, 0.7, sit);
-    gSit.style.opacity = sitOp.toFixed(3);
-    gStand.style.opacity = (1 - sitOp).toFixed(3);
-    gSit.style.visibility = sitOp > 0.02 ? 'visible' : 'hidden';
-    gStand.style.visibility = sitOp < 0.98 ? 'visible' : 'hidden';
+    var sitRaw = clamp(cur.sienta, -0.06, 1.12);
+    var sit = sitRaw, stand = 1 - sitRaw;
+    gSit.style.display = sit > 0.045 ? '' : 'none';
+    gStand.style.display = stand > 0.035 ? '' : 'none';
+    if(sit > 0.045) gSit.setAttribute('transform', 'translate(0 626) scale(1 ' + clamp(sit, 0.03, 1.1).toFixed(3) + ') translate(0 -626)');
+    if(stand > 0.035) gStand.setAttribute('transform', 'translate(0 622) scale(1 ' + clamp(stand, 0.03, 1.1).toFixed(3) + ') translate(0 -622)');
 
+    var wob = cur.wobble * Math.sin(cur.t * 26);
     gHead.setAttribute('transform',
       'translate(' + (10 * stand + cur.headX).toFixed(2) + ' ' + (6 * stand + cur.headY).toFixed(2) + ')' +
-      ' rotate(' + cur.tilt.toFixed(2) + ' 176 330)');
+      ' rotate(' + (cur.tilt + wob * 0.7).toFixed(2) + ' 176 330)');
     gFace.setAttribute('transform', 'translate(' + cur.faceX.toFixed(2) + ' ' + cur.faceY.toFixed(2) + ')');
-    gEarL.setAttribute('transform', 'rotate(' + (-cur.earL).toFixed(2) + ' 96 166)');
-    gEarR.setAttribute('transform', 'rotate(' + (cur.earR).toFixed(2) + ' 250 152)');
+    gEarL.setAttribute('transform', 'rotate(' + (-cur.earL - wob * 3.2).toFixed(2) + ' 96 166)');
+    gEarR.setAttribute('transform', 'rotate(' + (cur.earR + wob * 3.6 + 0.8).toFixed(2) + ' 250 152)');
 
     gLegL.setAttribute('transform', 'translate(' + (94 * stand).toFixed(2) + ' 0) rotate(' + (-cur.tuck * 14).toFixed(2) + ' 66 480)');
     gLegR.setAttribute('transform', 'translate(' + (52 * stand).toFixed(2) + ' 0) rotate(' + (-(cur.paw * 24 + cur.tuck * 14)).toFixed(2) + ' 178 480)');
 
-    var wag = cur.cola * Math.sin(cur.fase) * 16;
+    var wag = cur.cola * Math.sin(cur.fase) * 11 + wob * 2.4;
     var pivY = 612 - 76 * stand;
     gTail.setAttribute('transform',
       'translate(' + (5 * stand).toFixed(2) + ' ' + (-236 * stand).toFixed(2) + ')' +
@@ -759,16 +787,12 @@
     gMouthOpen.setAttribute('transform', 'translate(138 292) scale(' + (0.6 + 0.4 * bo).toFixed(2) + ' ' + Math.max(0.05, cur.boca).toFixed(2) + ') translate(-138 -292)');
     gMouthSmile.style.opacity = cur.boca > 0.35 ? 0 : 1;
 
-    var sq = cur.squash;
-    var sx2 = (1 + 0.06 * sq).toFixed(3), sy2 = (1 - 0.12 * sq).toFixed(3);
-    foxRoot.setAttribute('transform',
-      'translate(0 ' + (-cur.alza).toFixed(2) + ')' +
-      ' translate(250 626) scale(' + sx2 + ' ' + sy2 + ') translate(-250 -626)');
+    foxRoot.setAttribute('transform', 'translate(0 ' + (-cur.alza).toFixed(2) + ')');
     var jN = clamp(cur.alza / 80, 0, 1);
     foxShadow.setAttribute('transform', 'translate(268 624) scale(' + (1 - 0.3 * jN).toFixed(3) + ' ' + (1 - 0.3 * jN).toFixed(3) + ') translate(-268 -624)');
     foxShadow.style.opacity = (1 - 0.45 * jN).toFixed(2);
 
-    var sway = reduce ? 0 : Math.sin(cur.t * 0.5) * 1.6;
+    var sway = reduce ? 0 : Math.sin(cur.t * 0.5) * 1.1;
     foxSvg.style.transform = 'perspective(900px) rotateY(' + (giro + sway).toFixed(2) + 'deg)';
   }
 
@@ -793,11 +817,11 @@
       cur.vy -= 1450 * dt;
       cur.alza += cur.vy * dt;
       if(cur.alza <= 0){
-        if(cur.vy < -1) cur.squash = Math.min(1, -cur.vy / 430);
+        if(cur.vy < -1) cur.wobble = 1;
         cur.alza = 0; cur.vy = 0;
       }
     }
-    cur.squash *= Math.exp(-7 * dt);
+    cur.wobble *= Math.exp(-4.5 * dt);
     updateAnim(dt);
     drawFox();
     raf = requestAnimationFrame(tick);

@@ -18,6 +18,7 @@ Lo conversado hasta ahora:
 
 - Idea original de Emanuel: **Google Analytics**.
 - Le interesa la opción de tenerlo **en su VM (self-hosted)** para después sumar otras apps y webs bajo un mismo panel.
+- **Preferencias confirmadas:** sin cookies ni banner de consentimiento; quiere **dashboards separados por sitio y una vista unificada**; candidato favorito **Umami** (va a investigar antes de decidir).
 
 Opciones a comparar:
 
@@ -30,12 +31,12 @@ Opciones a comparar:
 
 Preguntas abiertas:
 
-- ¿Panel único cross-site o por sitio?
-- ¿Cookies y consentimiento? (define si hace falta banner)
+- ~~¿Panel único cross-site o por sitio?~~ → quiere los dos: dashboard por sitio y vista unificada (descarta Cloudflare Web Analytics).
+- ~~¿Cookies y consentimiento?~~ → sin cookies, sin banner (descarta Google Analytics 4).
 - ¿Retención y dueño de los datos?
-- ¿Cuánto cuesta y cuánto mantenimiento implica?
+- ¿Cuánto cuesta y cuánto mantenimiento implica? (Umami vs Plausible CE en la VM)
 
-Próximo paso: decidir en una charla aparte y después implementar **en todas las webs**.
+Estado: **pendiente, en investigación por Emanuel**; no se implementa hasta que decida. Próximo paso: cuando confirme la herramienta, armar el plan de instalación en la VM (`analytics.tinku.ar`) e implementarlo en todas las webs, actualizando `AGENTS.md` (regla "sin analytics ni terceros") y la CSP.
 
 ## CV PDF
 

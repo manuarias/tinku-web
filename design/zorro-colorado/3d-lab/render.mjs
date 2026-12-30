@@ -4,6 +4,7 @@
 // - z-buffer + backface culling por normal
 // - flat shading por triángulo (normal × luces), ambiente cálido + relleno
 // - supersampling 3x + downsample box
+// - pliegues de papel: líneas finas y sutiles en las aristas con ángulo > 16°
 // - fondo papel cálido + sombra de contacto proyectada y difuminada
 // - PNG con node:zlib (IHDR/IDAT/IEND + CRC32)
 //
@@ -45,7 +46,38 @@ const linToSrgb = (c) => [
   Math.pow(clamp01(c[2]), 1 / 2.2),
 ];
 
+// ----------------------------------------------------- pliegues de papel
+// Aristas compartidas por dos triángulos cuya normal cambia > ~16°: son los
+// pliegues reales del papercraft (los quads planos no generan línea).
+const TRI_COUNT = FOX.triangles.length;
+const TRI_NORMALS = FOX.triangles.map((t) => {
+  const p0 = FOX.vertices[t.a], p1 = FOX.vertices[t.b], p2 = FOX.vertices[t.c];
+  return norm(cross(sub(p1, p0), sub(p2, p0)));
+});
+const CREASES = (() => {
+  const map = new Map();
+  FOX.triangles.forEach((t, i) => {
+    for (const [a, b] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]]) {
+      const k = a < b ? `${a}|${b}` : `${b}|${a}`;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(i);
+    }
+  });
+  const out = [];
+  const COS_T = Math.cos((16 * Math.PI) / 180);
+  for (const [k, list] of map) {
+    if (list.length !== 2) continue;
+    if (Math.abs(dot(TRI_NORMALS[list[0]], TRI_NORMALS[list[1]])) >= COS_T) continue;
+    const [a, b] = k.split('|').map(Number);
+    out.push({ a, b, t0: list[0], t1: list[1] });
+  }
+  return out;
+})();
+const CREASE_W = 1.05;    // ancho en píxeles de supersampling (~0.35 px finales)
+const CREASE_DARK = 0.80; // cuánto oscurece el pliegue
+
 // ------------------------------------------------------------------ cámara
+
 function makeCamera(yawDeg, pitchDeg, dist, target, vfovDeg) {
   const yaw = (yawDeg * Math.PI) / 180;
   const pitch = (pitchDeg * Math.PI) / 180;
@@ -209,6 +241,7 @@ function renderView(yawDeg, bg1x) {
   );
 
   let drawn = 0;
+  const front = new Uint8Array(TRI_COUNT);
   FOX.triangles.forEach((tri, fi) => {
     const p0 = FOX.vertices[tri.a];
     const p1 = FOX.vertices[tri.b];
@@ -217,6 +250,7 @@ function renderView(yawDeg, bg1x) {
     const n = norm(cross(sub(p1, p0), sub(p2, p0)));
     const c = [(p0[0] + p1[0] + p2[0]) / 3, (p0[1] + p1[1] + p2[1]) / 3, (p0[2] + p1[2] + p2[2]) / 3];
     if (dot(n, sub(cam.pos, c)) <= 0) return;
+    front[fi] = 1;
 
     const q0 = project(cam, p0), q1 = project(cam, p1), q2 = project(cam, p2);
     if (q0.z <= 0.05 || q1.z <= 0.05 || q2.z <= 0.05) return;
@@ -267,6 +301,44 @@ function renderView(yawDeg, bg1x) {
     }
     drawn++;
   });
+
+  // pasada de pliegues: líneas finas donde el papel dobla
+  const creaseCol = (idx, k) => {
+    const o = idx * 3;
+    color[o] *= k;
+    color[o + 1] *= k;
+    color[o + 2] *= k;
+  };
+  for (const e of CREASES) {
+    if (!front[e.t0] && !front[e.t1]) continue;
+    const qa = project(cam, FOX.vertices[e.a]);
+    const qb = project(cam, FOX.vertices[e.b]);
+    if (qa.z <= 0.05 || qb.z <= 0.05) continue;
+    const x0 = qa.sx * SS, y0 = qa.sy * SS;
+    const x1 = qb.sx * SS, y1 = qb.sy * SS;
+    const dx = x1 - x0, dy = y1 - y0;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1e-6) continue;
+    const minx = Math.max(0, Math.floor(Math.min(x0, x1) - CREASE_W));
+    const maxx = Math.min(sw - 1, Math.ceil(Math.max(x0, x1) + CREASE_W));
+    const miny = Math.max(0, Math.floor(Math.min(y0, y1) - CREASE_W));
+    const maxy = Math.min(sh - 1, Math.ceil(Math.max(y0, y1) + CREASE_W));
+    const iz0 = 1 / qa.z, iz1 = 1 / qb.z;
+    for (let y = miny; y <= maxy; y++) {
+      for (let x = minx; x <= maxx; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        const t = ((px - x0) * dx + (py - y0) * dy) / len2;
+        if (t < 0 || t > 1) continue;
+        const cx = x0 + t * dx, cy = y0 + t * dy;
+        if (Math.hypot(px - cx, py - cy) > CREASE_W) continue;
+        const idx = y * sw + x;
+        if (!(depth[idx] < Infinity)) continue;
+        const zl = 1 / ((1 - t) * iz0 + t * iz1);
+        if (Math.abs(depth[idx] - zl) > 0.003 + 0.0018 * zl) continue;
+        creaseCol(idx, CREASE_DARK);
+      }
+    }
+  }
 
   // downsample box SS×SS → W×H (RGB 8 bits)
   const out = new Uint8Array(W * H * 3);
@@ -378,7 +450,7 @@ function main() {
   const views = [
     { name: 'front', yaw: 0 },
     { name: 'three-quarter', yaw: 35 },
-    { name: 'side', yaw: -90 },
+    { name: 'side', yaw: 90 },
     { name: 'back', yaw: 180 },
   ];
 

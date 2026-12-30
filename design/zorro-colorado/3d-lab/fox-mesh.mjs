@@ -3,12 +3,13 @@
 //
 // Sistema de coordenadas: y arriba, suelo en y = 0, +z hacia el espectador,
 // +x hacia la derecha del espectador cuando se mira de frente.
-// Unidad: altura total ~1.30 (punta de las orejas).
+// Unidad: altura total ~1.31 (punta de las orejas).
 //
-// La malla es un volumen cerrado por piezas (cuerpo, peto, patas, patas
-// traseras, cabeza, hocico, ojos, orejas y cola en bola). El orden de los
-// vértices de cada cara se orienta hacia afuera respecto al centro de su
-// pieza, así que el winding no se escribe a mano.
+// La malla es un volumen cerrado por piezas: cuerpo (anillos decagonales con
+// cresta dorsal), peto, patas, patas traseras, cabeza (5 anillos con hocico
+// saliente y mejillas en punta), bloque de nariz, ojos en gema, orejas con
+// panel interior hundido y cola en bola (icosaedro). Cada cara se orienta hacia afuera respecto al
+// centro de su pieza, así que el winding no se escribe a mano.
 
 export const PALETTE_HEX = {
   coat: '#f08a2e',   // --fox-coat
@@ -79,7 +80,10 @@ function addPart(name, center, faces) {
   for (const f of faces) {
     let pts = f.pts.map((p) => [p[0], p[1], p[2]]);
     const n = newellNormal(pts);
-    if (dot(n, sub(centroid(pts), center)) < 0) pts.reverse();
+    // `f.dir` permite orientar a mano piezas cóncavas (p. ej. el hueco de la
+    // oreja), donde el centro de la pieza no sirve como referencia.
+    const dir = f.dir ?? sub(centroid(pts), center);
+    if (dot(n, dir) < 0) pts.reverse();
     for (let i = 1; i < pts.length - 1; i++) {
       const p0 = pts[0], p1 = pts[i], p2 = pts[i + 1];
       const area = Math.hypot(...cross(sub(p1, p0), sub(p2, p0)));
@@ -93,28 +97,38 @@ function addPart(name, center, faces) {
 }
 
 // ------------------------------------------------------------------- CUERPO
-// Anillos octogonales apilados en y. El ancho máximo queda en la cadera.
+// Anillos decagonales apilados en y: frente, cuartos, lados (con la cadera
+// más ancha) y espalda con cresta dorsal. Siete anillos = seis bandas de
+// facetas, para que el perfil no sea un blob sino un torso facetado.
 const bodyRings = [
-  { y: 0.000, w: 0.235, zf: 0.185, zb: -0.215 }, // base en el suelo
-  { y: 0.130, w: 0.318, zf: 0.218, zb: -0.288 }, // cadera (máximo ancho)
-  { y: 0.380, w: 0.305, zf: 0.228, zb: -0.280 },
-  { y: 0.670, w: 0.190, zf: 0.155, zb: -0.160 }, // cuello
+  { y: 0.000, w: 0.222, zf: 0.185, zb: -0.220 }, // base en el suelo
+  { y: 0.080, w: 0.280, zf: 0.212, zb: -0.284 },
+  { y: 0.170, w: 0.300, zf: 0.226, zb: -0.298 },
+  { y: 0.270, w: 0.304, zf: 0.232, zb: -0.298 }, // cadera (máximo ancho)
+  { y: 0.390, w: 0.274, zf: 0.228, zb: -0.268 },
+  { y: 0.520, w: 0.232, zf: 0.200, zb: -0.206 },
+  { y: 0.670, w: 0.185, zf: 0.155, zb: -0.160 }, // cuello
 ];
-const ringMidZ = (r) => r.zf * 0.2 + r.zb * 0.8;
 
-function ring8(r) {
+// Posición de los vértices del decágono: [x/w, z = lerp(zf, zb, t)]
+const RING_STEPS = [
+  [0.00, 0.00],
+  [0.50, 0.10],
+  [0.86, 0.42],
+  [0.98, 0.72],
+  [0.62, 0.93],
+];
+const spineBump = (y) => (y > 0.10 && y < 0.60 ? -0.020 : 0); // cresta dorsal
+
+function ring10(r) {
   const { y, w, zf, zb } = r;
-  const zm = ringMidZ(r);
-  return [
-    [0, y, zf],
-    [0.60 * w, y, zf * 0.88],
-    [w, y, zm],
-    [0.62 * w, y, zb * 0.82],
-    [0, y, zb],
-    [-0.62 * w, y, zb * 0.82],
-    [-w, y, zm],
-    [-0.60 * w, y, zf * 0.88],
-  ];
+  const zl = (t) => zf + (zb - zf) * t;
+  const spine = spineBump(y);
+  const right = RING_STEPS.map(([xf, t]) => [xf * w, y, zl(t)]);
+  const back = [0, y, zb + spine];
+  const left = right.slice(1).reverse().map((p) => [-p[0], p[1], p[2]]);
+  // 0 fc, 1 fqR, 2 sfR, 3 sbR, 4 brR, 5 bc, 6 brL, 7 sbL, 8 sfL, 9 fqL
+  return [...right, back, ...left];
 }
 
 // Altura z de la superficie frontal del cuerpo en (x, y): se usa para pegar
@@ -125,39 +139,42 @@ function bodyFrontZ(x, y) {
     if (y >= bodyRings[i].y && y <= bodyRings[i + 1].y) k = i;
   }
   const r0 = bodyRings[k], r1 = bodyRings[k + 1];
-  const t = (y - r0.y) / (r1.y - r0.y);
+  const t = Math.max(0, Math.min(1, (y - r0.y) / (r1.y - r0.y)));
   const w = r0.w + (r1.w - r0.w) * t;
   const zf = r0.zf + (r1.zf - r0.zf) * t;
   const zb = r0.zb + (r1.zb - r0.zb) * t;
-  const zm = zf * 0.2 + zb * 0.8;
+  const zl = (s) => zf + (zb - zf) * s;
+  const front = [[0, zf], [RING_STEPS[1][0] * w, zl(RING_STEPS[1][1])], [RING_STEPS[2][0] * w, zl(RING_STEPS[2][1])]];
   const ax = Math.abs(x);
-  const x1 = 0.60 * w, z1 = zf * 0.88;
-  const x2 = w, z2 = zm;
-  if (ax <= x1) return zf + (ax / x1) * (z1 - zf);
-  if (ax <= x2) return z1 + ((ax - x1) / (x2 - x1)) * (z2 - z1);
-  return z2;
+  for (let i = 0; i < front.length - 1; i++) {
+    const [x0, z0] = front[i], [x1, z1] = front[i + 1];
+    if (ax <= x1) return z0 + ((ax - x0) / (x1 - x0)) * (z1 - z0);
+  }
+  return front[front.length - 1][1];
 }
 
 {
-  const lv = bodyRings.map(ring8);
+  const lv = bodyRings.map(ring10);
   const faces = [];
   for (let k = 0; k < lv.length - 1; k++) {
     const lo = lv[k], hi = lv[k + 1];
-    for (let i = 0; i < 8; i++) {
-      const j = (i + 1) % 8;
-      const mat = (i === 3 || i === 4) ? 'deep' : 'coat';
+    for (let i = 0; i < 10; i++) {
+      const j = (i + 1) % 10;
+      // espalda (brR-bc y bc-brL) en tono profundo; el resto naranja
+      const mat = (i === 4 || i === 5) ? 'deep' : 'coat';
       faces.push({ mat, pts: [lo[i], lo[j], hi[j], hi[i]] });
     }
   }
   const top = bodyRings[bodyRings.length - 1];
-  const cBot = [0, 0, ringMidZ(bodyRings[0])];
-  const cTop = [0, top.y + 0.015, ringMidZ(top)];
-  for (let i = 0; i < 8; i++) {
-    const j = (i + 1) % 8;
+  const cBot = [0, 0, (bodyRings[0].zf + bodyRings[0].zb) / 2];
+  const cTop = [0, top.y + 0.015, (top.zf + top.zb) / 2];
+  const lastRing = lv[lv.length - 1];
+  for (let i = 0; i < 10; i++) {
+    const j = (i + 1) % 10;
     faces.push({ mat: 'deep', pts: [cBot, lv[0][i], lv[0][j]] });
-    faces.push({ mat: 'coat', pts: [cTop, lv[lv.length - 1][i], lv[lv.length - 1][j]] });
+    faces.push({ mat: 'coat', pts: [cTop, lastRing[i], lastRing[j]] });
   }
-  addPart('body', [0, 0.33, -0.02], faces);
+  addPart('body', [0, 0.33, -0.03], faces);
 }
 
 // ---------------------------------------------------------- PATAS DELANTERAS
@@ -171,11 +188,13 @@ const LEG_SHAPE = [
   [-1, -1.25],   // bl
   [-1, 0.62],    // fl
 ];
+const LEG_CX = 0.133;
 const legRings = [
   { y: 0.545, hw: 0.056, zc: 0.112 }, // dentro del pecho
-  { y: 0.210, hw: 0.060, zc: 0.200 }, // borde de la media
-  { y: 0.065, hw: 0.060, zc: 0.220 }, // tobillo
-  { y: 0.000, hw: 0.076, zc: 0.235 }, // pata
+  { y: 0.360, hw: 0.060, zc: 0.180 }, // rodilla
+  { y: 0.210, hw: 0.060, zc: 0.202 }, // borde de la media
+  { y: 0.065, hw: 0.062, zc: 0.220 }, // tobillo
+  { y: 0.000, hw: 0.076, zc: 0.236 }, // pata
 ];
 function legRing(cx, r) {
   return LEG_SHAPE.map(([u, v]) => [cx + u * r.hw, r.y, r.zc + v * r.hw]);
@@ -196,7 +215,7 @@ function legFrontZ(x, y) {
   const t = a.y === b.y ? 0 : (a.y - y) / (a.y - b.y);
   const hw = a.hw + (b.hw - a.hw) * t;
   const zc = a.zc + (b.zc - a.zc) * t;
-  const u = (Math.abs(x) - 0.133) / hw;
+  const u = (Math.abs(x) - LEG_CX) / hw;
   if (Math.abs(u) > 1) return -Infinity;
   return zc + hw * (1.45 - 0.83 * Math.abs(u));
 }
@@ -206,9 +225,10 @@ function chestZ(x, y) {
 
 {
   const bibRows = [
-    { y: 0.668, hw: 0.118 },
+    { y: 0.658, hw: 0.108 },
     { y: 0.530, hw: 0.158 },
-    { y: 0.360, hw: 0.095 },
+    { y: 0.400, hw: 0.115 },
+    { y: 0.265, hw: 0.062 },
   ];
   const OFF = 0.014, RIDGE = 0.024;
   // Para las filas que cruzan las patas, la fila entera se apoya en el punto
@@ -251,14 +271,14 @@ function chestZ(x, y) {
   addPart('bib', [0, 0.40, 0.02], faces);
 }
 
-// Cuerpo de cada pata delantera: 3 bandas (pierna naranja + media marrón)
+// Cuerpo de cada pata delantera: 4 bandas (pierna naranja + media marrón)
 for (const s of [1, -1]) {
-  const cx = 0.133 * s;
+  const cx = LEG_CX * s;
   const lv = legRings.map((r) => legRing(cx, r));
   const faces = [];
   for (let k = 0; k < lv.length - 1; k++) {
     const lo = lv[k], hi = lv[k + 1];
-    const sock = k >= 1; // media marrón desde y=0.21 hacia abajo
+    const sock = k >= 2; // media marrón desde y=0.21 hacia abajo
     const mats = sock ? ['brown', 'brown', 'brown', 'brown', 'brown'] : ['coat', 'deep', 'deep', 'deep', 'coat'];
     for (let i = 0; i < 5; i++) {
       const j = (i + 1) % 5;
@@ -278,7 +298,7 @@ for (const s of [1, -1]) {
 // ------------------------------------------------------------ PATAS TRASERAS
 // Cuñas marrones que asoman a los costados de la cadera.
 for (const s of [1, -1]) {
-  const cx = 0.216 * s;
+  const cx = 0.222 * s;
   const mk = (y, hw, zf, zb) => [
     [cx - hw, y, zf], [cx + hw, y, zf], [cx + hw, y, zb], [cx - hw, y, zb],
   ];
@@ -295,73 +315,90 @@ for (const s of [1, -1]) {
 }
 
 // ------------------------------------------------------------------- CABEZA
-// Cuatro anillos octogonales: corona (t), cejas (b), límite naranja/blanco (w)
-// y mandíbula (j). La banda w->j es todo el blanco (mejillas en punta, hocico
-// y mentón); la banda b->w es la cara naranja con una arista por ojo.
+// Cinco anillos octogonales: corona (t), cejas (b), línea de ojos (e), límite
+// naranja/blanco con las puntas de las mejillas (w) y mandíbula (j).
+// La banda b->e tiene la frente partida por el puente y dos facetas de ojo
+// inclinadas; la banda e->w es el cachete naranja; w->j es todo el blanco.
 const H = {
   t: [
-    [0.000, 1.090, 0.122],
-    [0.150, 1.068, 0.062],
-    [0.214, 1.052, -0.040],
-    [0.150, 1.042, -0.114],
-    [0.000, 1.034, -0.140],
-    [-0.150, 1.042, -0.114],
-    [-0.214, 1.052, -0.040],
-    [-0.150, 1.068, 0.062],
+    [0.000, 1.088, 0.130],
+    [0.150, 1.062, 0.070],
+    [0.218, 1.048, -0.040],
+    [0.152, 1.038, -0.112],
+    [0.000, 1.030, -0.140],
+    [-0.152, 1.038, -0.112],
+    [-0.218, 1.048, -0.040],
+    [-0.150, 1.062, 0.070],
+  ],
+  m: [
+    [0.000, 0.995, 0.250],
+    [0.175, 0.985, 0.168],
+    [0.272, 0.965, 0.015],
+    [0.205, 0.955, -0.125],
+    [0.000, 0.948, -0.165],
+    [-0.205, 0.955, -0.125],
+    [-0.272, 0.965, 0.015],
+    [-0.175, 0.985, 0.168],
   ],
   b: [
-    [0.000, 0.910, 0.312],
-    [0.176, 0.898, 0.190],
+    [0.000, 0.905, 0.300],
+    [0.172, 0.905, 0.196],
     [0.300, 0.882, 0.012],
     [0.214, 0.872, -0.136],
     [0.000, 0.868, -0.176],
     [-0.214, 0.872, -0.136],
     [-0.300, 0.882, 0.012],
-    [-0.176, 0.898, 0.190],
+    [-0.172, 0.905, 0.196],
   ],
   w: [
-    [0.000, 0.802, 0.330],
-    [0.212, 0.795, 0.205],
-    [0.380, 0.760, 0.080],
+    [0.000, 0.790, 0.372],
+    [0.216, 0.786, 0.212],
+    [0.385, 0.760, 0.085],
     [0.238, 0.752, -0.062],
     [0.000, 0.742, -0.126],
     [-0.238, 0.752, -0.062],
-    [-0.380, 0.760, 0.080],
-    [-0.212, 0.795, 0.205],
+    [-0.385, 0.760, 0.085],
+    [-0.216, 0.786, 0.212],
   ],
   j: [
-    [0.000, 0.684, 0.290],
-    [0.122, 0.696, 0.258],
+    [0.000, 0.688, 0.310],
+    [0.122, 0.696, 0.262],
     [0.165, 0.710, 0.058],
     [0.150, 0.706, -0.072],
     [0.000, 0.700, -0.100],
     [-0.150, 0.706, -0.072],
     [-0.165, 0.710, 0.058],
-    [-0.122, 0.696, 0.258],
+    [-0.122, 0.696, 0.262],
   ],
 };
 
 {
   const faces = [];
-  // corona -> cejas
+  const backMat = (i) => (i === 3 || i === 4 ? 'deep' : 'coat');
+
+  // corona -> frente medio -> cejas: la frente queda partida por una arista
+  // horizontal y dos verticales (cresta del puente)
   for (let i = 0; i < 8; i++) {
     const j = (i + 1) % 8;
-    const mat = (i === 3 || i === 4) ? 'deep' : 'coat';
-    faces.push({ mat, pts: [H.t[i], H.t[j], H.b[j]] });
-    faces.push({ mat, pts: [H.t[i], H.b[j], H.b[i]] });
+    faces.push({ mat: backMat(i), pts: [H.t[i], H.t[j], H.m[j]] });
+    faces.push({ mat: backMat(i), pts: [H.t[i], H.m[j], H.m[i]] });
+    faces.push({ mat: backMat(i), pts: [H.m[i], H.m[j], H.b[j]] });
+    faces.push({ mat: backMat(i), pts: [H.m[i], H.b[j], H.b[i]] });
   }
-  // cejas -> límite blanco: la frente se parte por la arista del puente
-  faces.push({ mat: 'coat', pts: [H.b[0], H.b[1], H.w[0]] });
-  faces.push({ mat: 'coat', pts: [H.b[1], H.w[1], H.w[0]] });
-  faces.push({ mat: 'coat', pts: [H.b[0], H.b[7], H.w[0]] });
-  faces.push({ mat: 'coat', pts: [H.b[7], H.w[7], H.w[0]] });
+
+  // cejas -> límite blanco: la cara se parte con la arista del puente
+  // (b1-w0 / b0-w7) y cada ojo queda sobre su faceta inclinada
+  faces.push({ mat: 'coat', pts: [H.b[0], H.b[1], H.w[0]] });   // frente / puente derecho
+  faces.push({ mat: 'coat', pts: [H.b[1], H.w[1], H.w[0]] });   // faceta del ojo derecho
+  faces.push({ mat: 'coat', pts: [H.b[7], H.b[0], H.w[7]] });   // frente / puente izquierdo
+  faces.push({ mat: 'coat', pts: [H.b[0], H.w[0], H.w[7]] });   // faceta del ojo izquierdo
   for (let i = 1; i <= 6; i++) {
     const j = (i + 1) % 8;
-    const mat = (i === 3 || i === 4) ? 'deep' : 'coat';
-    faces.push({ mat, pts: [H.b[i], H.b[j], H.w[j]] });
-    faces.push({ mat, pts: [H.b[i], H.w[j], H.w[i]] });
+    faces.push({ mat: backMat(i), pts: [H.b[i], H.b[j], H.w[j]] });
+    faces.push({ mat: backMat(i), pts: [H.b[i], H.w[j], H.w[i]] });
   }
-  // límite blanco -> mandíbula (todo crema)
+
+  // límite blanco -> mandíbula: mejillas en punta, hocico y mentón (crema)
   faces.push({ mat: 'cream', pts: [H.w[0], H.w[1], H.j[0]] });
   faces.push({ mat: 'cream', pts: [H.w[1], H.j[1], H.j[0]] });
   faces.push({ mat: 'cream', pts: [H.w[1], H.w[2], H.j[1]] });
@@ -378,8 +415,9 @@ const H = {
   faces.push({ mat: 'cream', pts: [H.w[7], H.j[7], H.j[6]] });
   faces.push({ mat: 'cream', pts: [H.w[7], H.w[0], H.j[7]] });
   faces.push({ mat: 'cream', pts: [H.w[0], H.j[0], H.j[7]] });
+
   // tapas superior e inferior
-  const tc = [0, 1.100, -0.020], jc = [0, 0.686, -0.010];
+  const tc = [0, 1.100, -0.015], jc = [0, 0.686, -0.010];
   for (let i = 0; i < 8; i++) {
     const j = (i + 1) % 8;
     faces.push({ mat: 'coat', pts: [tc, H.t[i], H.t[j]] });
@@ -388,25 +426,29 @@ const H = {
   addPart('head', [0, 0.86, 0.05], faces);
 }
 
-// --------------------------------------------------------------- NARIZ NEGRA
+// ---------------------------------------------------- BLOQUE DE NARIZ
+// Bloque oscuro pentagonal sobre la punta del hocico (la cara blanca de la
+// cabeza ya forma el hocico saliente): ancho arriba, punta abajo; la base se
+// apoya sobre la cara y el lomo marrón agarra la luz.
 {
-  const nt = [0, 0.824, 0.325];
-  const nr = [0.070, 0.790, 0.336];
-  const nb = [0, 0.744, 0.312];
-  const nl = [-0.070, 0.790, 0.336];
-  const ftop = [0, 0.812, 0.370];
-  const fbot = [0, 0.762, 0.374];
-  addPart('nose', [0, 0.79, 0.30], [
-    { mat: 'dark', pts: [nt, nr, ftop] },
-    { mat: 'dark', pts: [nr, nb, fbot, ftop] },
-    { mat: 'dark', pts: [nb, nl, fbot] },
-    { mat: 'dark', pts: [nl, nt, ftop, fbot] },
-    { mat: 'dark', pts: [nt, nr, nb, nl] },
+  const bTL = [-0.068, 0.816, 0.310], bTR = [0.068, 0.816, 0.310];
+  const bMR = [0.064, 0.788, 0.335], bBC = [0.000, 0.758, 0.356], bML = [-0.064, 0.788, 0.335];
+  const fTL = [-0.046, 0.812, 0.398], fTR = [0.046, 0.812, 0.398];
+  const fMR = [0.040, 0.789, 0.402], fBC = [0.000, 0.771, 0.398], fML = [-0.040, 0.789, 0.402];
+  const cNose = [0, 0.790, 0.360];
+  addPart('nose', cNose, [
+    { mat: 'brown', pts: [bTL, bTR, fTR, fTL] },          // lomo
+    { mat: 'dark', pts: [bTR, bMR, fMR, fTR] },
+    { mat: 'dark', pts: [bMR, bBC, fBC, fMR] },
+    { mat: 'dark', pts: [bBC, bML, fML, fBC] },
+    { mat: 'dark', pts: [bML, bTL, fTL, fML] },
+    { mat: 'dark', pts: [fTL, fTR, fMR, fBC, fML] },      // frente
   ]);
 }
 
-// ------------------------------------------------------------ OJOS FACETADOS
-// Diamante oscuro en pirámide baja apoyado sobre la faceta del ojo.
+// ------------------------------------------------------------ OJOS EN GEMA
+// Hexágono oscuro en gema baja sobre la faceta inclinada del ojo; la faceta
+// superior usa marrón para el brillo de papel.
 function facePointAtXY(tri, x, y) {
   const [p0, p1, p2] = tri;
   const d = (p1[1] - p2[1]) * (p0[0] - p2[0]) + (p2[0] - p1[0]) * (p0[1] - p2[1]);
@@ -425,60 +467,69 @@ function makeEye(facet, cx, cy, side) {
   const wx = [1, 0, 0];
   const u = norm(sub(wx, scale(n, dot(wx, n))));
   const v = norm(cross(n, u));
-  const hu = 0.031, hv = 0.024, lift = 0.021;
-  const pu = add(c, scale(u, hu)), mu = sub(c, scale(u, hu));
-  const pv = add(c, scale(v, hv)), mv = sub(c, scale(v, hv));
+  const hu = 0.042, hv = 0.034, lift = 0.010;
+  const ring = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (Math.PI / 3) * k + Math.PI / 6;
+    ring.push(add(c, add(scale(u, hu * Math.cos(a)), scale(v, hv * Math.sin(a)))));
+  }
   const apex = add(c, scale(n, lift));
-  addPart(side > 0 ? 'eye-right' : 'eye-left', sub(c, scale(n, 0.02)), [
-    { mat: 'dark', pts: [pu, pv, apex] },
-    { mat: 'dark', pts: [pv, mu, apex] },
-    { mat: 'dark', pts: [mu, mv, apex] },
-    { mat: 'dark', pts: [mv, pu, apex] },
-  ]);
+  const faces = [];
+  for (let k = 0; k < 6; k++) {
+    const p0 = ring[k], p1 = ring[(k + 1) % 6];
+    let fn = norm(cross(sub(p1, p0), sub(apex, p0)));
+    if (dot(fn, n) < 0) fn = scale(fn, -1);
+    faces.push({ mat: fn[1] > 0.55 ? 'brown' : 'dark', pts: [p0, p1, apex] });
+  }
+  addPart(side > 0 ? 'eye-right' : 'eye-left', sub(c, scale(n, 0.05)), faces);
 }
 {
   const eyeR = [H.b[1], H.w[1], H.w[0]];
   const eyeL = [H.b[7], H.w[7], H.w[0]];
-  makeEye(eyeR, 0.150, 0.848, 1);
-  makeEye(eyeL, -0.150, 0.848, -1);
+  makeEye(eyeR, 0.140, 0.848, 1);
+  makeEye(eyeL, -0.140, 0.848, -1);
 }
 
 // ------------------------------------------------------------- OREJAS GRANDES
-// Cuña triangular de base apoyada en el rincón superior de la cabeza. El frente
-// es naranja con el interior/punta marrón oscuro; el canto externo también es
-// marrón (como el borde marrón de la foto de referencia).
+// Tetraedro de base triangular apoyada en la cabeza (adentro), con una cara
+// frontal grande, el dorso y el canto interno. La cara frontal tiene un marco
+// naranja y un panel interior marrón hundido (como el hueco de la oreja).
 for (const s of [1, -1]) {
-  const ibm = [0.055 * s, 1.076, 0.042];
-  const obm = [0.250 * s, 0.946, 0.012];
-  const tipm = [0.256 * s, 1.300, -0.022];
-  const F = (m, d) => [m[0], m[1], m[2] + d];
-  const B = (m, d) => [m[0], m[1], m[2] - d];
-  const ib_f = F(ibm, 0.042), ob_f = F(obm, 0.038), tip_f = F(tipm, 0.020);
-  const ib_b = B(ibm, 0.028), ob_b = B(obm, 0.028), tip_b = B(tipm, 0.018);
-  // reparto del frente: mitad superior marrón, triángulo inferior naranja.
-  // Los puntos de corte se comparten con los cantos para no dejar T-junctions.
-  const pin = lerp3(ib_f, tip_f, 0.44);
-  const pout = lerp3(ob_f, tip_f, 0.42);
-  const m_b = lerp3(ob_b, tip_b, 0.42);
+  const B1 = [0.050 * s, 1.068, 0.100];   // base interior-delantera (frente)
+  const B2 = [0.258 * s, 0.930, 0.010];   // base exterior (arista del canto)
+  const B3 = [0.050 * s, 1.060, -0.050];  // base interior-trasera (dorso)
+  const TIP = [0.246 * s, 1.318, 0.000];
+  let nF = norm(cross(sub(B2, B1), sub(TIP, B1)));
+  if (nF[2] < 0) nF = scale(nF, -1);
+  const G = scale(add(add(B1, B2), TIP), 1 / 3);
+  const k = 0.64, d = 0.026;
+  // inset(P) = G + k(P-G) - nF*d: homotecia + hundido; da marcos trapezoidales
+  // planos (lados paralelos) alrededor del panel interior.
+  const inset = (P) => sub(add(G, scale(sub(P, G), k)), scale(nF, d));
+  const PA = inset(B1), PB = inset(B2), PT = inset(TIP);
+  const dirFront = nF;
+  const dirBack = [0.15 * s, -0.1, -1];
+  const dirInner = [-s, 0, 0];
+  const dirBase = [0, -1, 0];
   const faces = [
-    // interior marrón (mitad superior)
-    { mat: 'brown', pts: [pin, pout, tip_f] },
-    // frente naranja (mitad inferior)
-    { mat: 'coat', pts: [ib_f, ob_f, pout, pin] },
-    // dorso
-    { mat: 'deep', pts: [ib_b, ob_b, tip_b] },
-    // canto externo: tramo superior marrón, base naranja
-    { mat: 'brown', pts: [pout, tip_f, tip_b, m_b] },
-    { mat: 'coat', pts: [ob_f, pout, m_b, ob_b] },
-    // canto interno naranja (comparte pin con el frente y la base del dorso)
-    { mat: 'coat', pts: [ib_f, pin, tip_f, tip_b, ib_b] },
+    // marco naranja de la cara frontal (3 trapecios planos)
+    { mat: 'coat', dir: dirFront, pts: [B1, B2, PB, PA] },
+    { mat: 'coat', dir: dirFront, pts: [B2, TIP, PT, PB] },
+    { mat: 'coat', dir: dirFront, pts: [TIP, B1, PA, PT] },
+    // panel interior marrón, hundido
+    { mat: 'brown', dir: dirFront, pts: [PA, PB, PT] },
+    // dorso, canto interno y base (las dos últimas quedan dentro de la cabeza)
+    { mat: 'coat', dir: dirBack, pts: [B2, B3, TIP] },
+    { mat: 'coat', dir: dirInner, pts: [B1, B3, TIP] },
+    { mat: 'deep', dir: dirBase, pts: [B1, B2, B3] },
   ];
-  addPart(s > 0 ? 'ear-right' : 'ear-left', [0.155 * s, 1.13, 0.02], faces);
+  addPart(s > 0 ? 'ear-right' : 'ear-left', [0.147 * s, 1.095, 0.016], faces);
 }
 
 // -------------------------------------------------------- COLA EN BOLA (d20)
-// Icosaedro regular apoyado en el suelo contra la cadera derecha; la punta
-// blanca mira al frente/arriba (como en la foto de referencia).
+// Icosaedro regular apoyado en el suelo, a un costado y algo adelantado:
+// se ve de frente, de 3/4 y de perfil (lado de la cola). Base naranja y punta
+// blanca mirando al frente/adentro.
 {
   const PHI = (1 + Math.sqrt(5)) / 2;
   const raw = [
@@ -492,8 +543,8 @@ for (const s of [1, -1]) {
     [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
     [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
   ];
-  const R = 0.162;
-  const center = [0.378, R, 0.045];
+  const R = 0.160;
+  const center = [0.385, R, 0.065];
   const rx = 0.28, ry = 0.35;
   const rot = (p) => {
     const [x, y, z] = p;
@@ -501,11 +552,11 @@ for (const s of [1, -1]) {
     const z1 = y * Math.sin(rx) + z * Math.cos(rx);
     const x2 = x * Math.cos(ry) + z1 * Math.sin(ry);
     const z2 = -x * Math.sin(ry) + z1 * Math.cos(ry);
-    const s = R / Math.hypot(x, y, z);
-    return [center[0] + x2 * s, center[1] + y1 * s, center[2] + z2 * s];
+    const sc = R / Math.hypot(x, y, z);
+    return [center[0] + x2 * sc, center[1] + y1 * sc, center[2] + z2 * sc];
   };
   const iv = raw.map(rot);
-  const tipDir = norm([-0.18, 0.34, 0.92]);
+  const tipDir = norm([-0.22, 0.36, 0.91]);
   const faces = icoFaces.map(([a, b, c]) => {
     const pts = [iv[a], iv[b], iv[c]];
     const n = norm(newellNormal(pts));

@@ -25,6 +25,12 @@ vec2 rotar(vec2 v, float a) {
   return vec2(v.x * c + v.y * s, v.y * c - v.x * s);
 }
 
+float distSeg2(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
 void main() {
   q = p * ${QS.toFixed(1)};
   vec3 v = q;
@@ -36,17 +42,31 @@ void main() {
   float orejas = smoothstep(168.0, 200.0, q.y) * smoothstep(18.0, 32.0, ax);
   float pierna = smoothstep(10.0, 34.0, q.z) * smoothstep(16.0, 34.0, ax)
                * (1.0 - smoothstep(88.0, 104.0, ax)) * (1.0 - smoothstep(-62.0, -20.0, q.y));
-  // Cola: avance por la polilinea de la raiz + bola.
-  float largo = dot(q - vec3(24.2, -208.8, -103.4), vec3(0.704, 0.064, 0.704));
-  float bola = 1.0 - smoothstep(70.0, 92.0, length(q - vec3(169.4, -195.6, 41.8)));
-  float colaM = max(smoothstep(30.0, 150.0, largo) * (1.0 - smoothstep(40.0, 90.0, q.z)), bola)
+  // Cola (q): una sola pieza continua (ver fox-atlas.json .regions.tail).
+  // Peso = cercania a la polilinea de la cola en planta (x,z), con rampa de
+  // avance desde la base (lomo bajo) hacia la punta bushy, y recorte para que
+  // solo entren las zonas de cola (detras del lomo o fuera de la cadera).
+  vec2 qz = vec2(q.x, q.z);
+  float dCola = distSeg2(qz, vec2(13.2, -93.3), vec2(49.3, -119.7));
+  dCola = min(dCola, distSeg2(qz, vec2(49.3, -119.7), vec2(88.9, -130.2)));
+  dCola = min(dCola, distSeg2(qz, vec2(88.9, -130.2), vec2(127.6, -114.4)));
+  dCola = min(dCola, distSeg2(qz, vec2(127.6, -114.4), vec2(156.2, -80.1)));
+  dCola = min(dCola, distSeg2(qz, vec2(156.2, -80.1), vec2(174.2, -37.8)));
+  dCola = min(dCola, distSeg2(qz, vec2(174.2, -37.8), vec2(185.7, 6.2)));
+  dCola = min(dCola, distSeg2(qz, vec2(185.7, 6.2), vec2(189.2, 44.9)));
+  dCola = min(dCola, distSeg2(qz, vec2(189.2, 44.9), vec2(183.0, 77.4)));
+  dCola = min(dCola, distSeg2(qz, vec2(183.0, 77.4), vec2(169.4, 104.3)));
+  dCola = min(dCola, distSeg2(qz, vec2(169.4, 104.3), vec2(150.5, 141.7)));
+  float sCola = q.x + q.z;   // avance a lo largo de la cola (base -> punta)
+  float zonaCola = max(smoothstep(118.0, 138.0, q.x), 1.0 - smoothstep(-118.0, -92.0, q.z));
+  float colaM = (1.0 - smoothstep(46.0, 86.0, dCola)) * smoothstep(-30.0, 70.0, sCola) * zonaCola
               * (1.0 - pierna) * (1.0 - testa);
   float torso = smoothstep(-250.0, -170.0, q.y) * (1.0 - testa) * (1.0 - pierna) * (1.0 - colaM);
 
-  // Cola: se dobla mas lejos de la base; la bola acompana.
-  float vaiven = cola.x * sin(cola.y - largo * 0.02) * colaM;
-  v.xz = vec2(24.2, -103.4) + rotar(v.xz - vec2(24.2, -103.4), vaiven);
-  v.y += 5.0 * sin(cola.y) * colaM;
+  // Cola: vaiven en ola que crece hacia la punta (pivote en la base).
+  float vaiven = cola.x * sin(cola.y - sCola * 0.016) * colaM;
+  v.xz = vec2(13.2, -93.3) + rotar(v.xz - vec2(13.2, -93.3), vaiven);
+  v.y += 4.0 * sin(cola.y) * colaM;
 
   // Respiracion: el pecho sube y la cabeza acompana.
   v.y += respira * 3.0 * torso + respira * 1.2 * testa;

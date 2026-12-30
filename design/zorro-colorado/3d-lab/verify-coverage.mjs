@@ -137,7 +137,10 @@ function darkCentroid(atlas, k) {
       const o = ((cy + y) * atlas.w + cx + x) * 4;
       if (atlas.data[o + 3] < 128) continue;
       const r = atlas.data[o] / 255, g = atlas.data[o + 1] / 255, b = atlas.data[o + 2] / 255;
-      // materiales oscuros (nariz/ojo #4a2c1b y sombra de la nariz): máx < 0.42
+      // materiales oscuros de la cara (nariz/ojos #4a2c1b): máx < 0.42, sólo en
+      // la franja de la cabeza (rows 60..200): la cola tiene facetas propias en
+      // sombra (rows > 200) que no son la nariz.
+      if (y < 60 || y > 200) continue;
       if (Math.max(r, g, b) < 0.42 && r < 0.5) { sx += x + 0.5; sy += y + 0.5; n++; }
     }
   }

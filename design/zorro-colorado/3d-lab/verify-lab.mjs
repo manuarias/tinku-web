@@ -170,6 +170,38 @@ const etapas = {
       await ch.captura(`s3-${nombre}`);
     }
 
+    // Cola: la punta bushy blanca (zona de la cola en el frame 0: cols 238..278,
+    // rows 232..274) tiene que estar y moverse con el vaivén (T7).
+    await ch.evalJs('window.zorro.fijarPose({ pata: 0, parpado: 0, cabeza: [0, 0, 0], cola: [0, 0], oreja: 0, sacude: 0, salto: 0, respira: 0 }), 1');
+    const colaInfo = await ch.evalJs(`(() => {
+      const c = document.getElementById('lienzo'); const gl = c.getContext('webgl'); const k = c.width / 360;
+      const leer = () => {
+        window.zorro.fijar({});
+        const a = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, a);
+        return a;
+      };
+      const punta = (a) => {
+        let n = 0, sx = 0, sy = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+          if (col < 238 || col > 278 || row < 232 || row > 274) continue;
+          if (a[i + 3] > 127 && a[i] > 195 && a[i + 1] > 180 && a[i + 2] > 155) { n++; sx += col; sy += row; }
+        }
+        return { n, x: n ? sx / n : 0, y: n ? sy / n : 0 };
+      };
+      window.zorro.fijarPose({ cola: [0, 0] });
+      const antes = punta(leer());
+      window.zorro.fijarPose({ cola: [0.26, 1.0] });
+      const despues = punta(leer());
+      window.zorro.fijarPose({ cola: [0, 0] });
+      return { antes, despues };
+    })()`);
+    const dCola = Math.hypot(colaInfo.despues.x - colaInfo.antes.x, colaInfo.despues.y - colaInfo.antes.y);
+    ok(colaInfo.antes.n > 150, `cola: punta blanca presente en la zona de la cola (${colaInfo.antes.n} px crema)`);
+    ok(dCola > 2 || Math.abs(colaInfo.despues.n - colaInfo.antes.n) > 40,
+      `cola: el vaivén mueve la punta (centroide ${colaInfo.antes.x.toFixed(1)},${colaInfo.antes.y.toFixed(1)} → ${colaInfo.despues.x.toFixed(1)},${colaInfo.despues.y.toFixed(1)}; ${colaInfo.antes.n} → ${colaInfo.despues.n} px en la ventana)`);
+
     // Pata: la media marrón sube por delante del peto (fila 265, col 155 pasa de
     // crema a marrón). El hueco que deja abajo lo tapa el cuerpo con el color
     // proyectado del atlas: limitación del rig 2D, no un fallo del gesto.
@@ -337,6 +369,28 @@ const etapas = {
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', buttons: 0, clickCount: 1 });
     await new Promise((ok) => setTimeout(ok, 400));
     ok(await ch.evalJs(`document.documentElement.dataset.tema === 'oscuro'`), 'vuelve al fondo oscuro');
+
+    // 5) Panel corto (~780x333 CSS): escena + ayuda + botón entran sin scroll.
+    await ch.cmd('Emulation.setDeviceMetricsOverride', { width: 780, height: 333, deviceScaleFactor: 1, mobile: false });
+    await abrirLab();
+    const corto = await ch.evalJs(`(() => {
+      const b = document.getElementById('tema').getBoundingClientRect();
+      const a = document.getElementById('ayuda').getBoundingClientRect();
+      const e = document.getElementById('escena').getBoundingClientRect();
+      const c = document.getElementById('lienzo');
+      return { alto: innerHeight, ancho: innerWidth, scroll: document.documentElement.scrollHeight,
+        botonFondo: b.bottom, ayudaFondo: a.bottom, escenaAncho: e.width, escenaAlto: e.height,
+        lienzo: c.width, lienzoAlto: c.height };
+    })()`);
+    ok(corto.scroll <= corto.alto + 1, `panel corto 780x333 sin scroll vertical (scrollHeight ${corto.scroll} <= ${corto.alto})`);
+    ok(corto.botonFondo <= corto.alto && corto.ayudaFondo <= corto.alto,
+      `ayuda y botón dentro del panel (ayuda ${corto.ayudaFondo.toFixed(0)}px, botón ${corto.botonFondo.toFixed(0)}px de ${corto.alto})`);
+    ok(corto.escenaAncho >= 140 && Math.abs(corto.escenaAncho - corto.escenaAlto) < 1,
+      `escena cuadrada y usable (${corto.escenaAncho.toFixed(0)}x${corto.escenaAlto.toFixed(0)} CSS px, lienzo ${corto.lienzo}x${corto.lienzoAlto})`);
+    const rc = await ch.evalJs('window.zorro.resumen()');
+    ok(rc.cobertura > 3000 && rc.borde === 0, `el zorro se dibuja entero en el panel corto (${rc.cobertura} px, borde=${rc.borde})`);
+    log.push('captura ' + (await ch.captura('s4-panel-corto')));
+    await ch.cmd('Emulation.setDeviceMetricsOverride', { width: 820, height: 940, deviceScaleFactor: 1, mobile: false });
   },
 };
 

@@ -24,7 +24,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:0 0;border:0;padding
 :focus-visible{outline:2px solid var(--act);outline-offset:4px;border-radius:2px}
 
 .lab{display:flex;flex-direction:column;align-items:center;gap:18px;padding:32px 16px 48px;min-height:100svh}
-.escena{width:min(86vw,720px);aspect-ratio:1;position:relative;cursor:grab;
+.escena{width:min(86vw,720px,62svh);aspect-ratio:1;position:relative;cursor:grab;
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .escena.agarrado{cursor:grabbing}
 .escena canvas{display:block;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
@@ -33,6 +33,13 @@ button{font:inherit;color:inherit;cursor:pointer;background:0 0;border:0;padding
 .ayuda kbd{font:inherit;border:1px solid var(--line);border-radius:3px;padding:0 4px;color:var(--ink)}
 .tema{border:1px solid var(--line);background:var(--btn);border-radius:3px;padding:7px 14px;font-size:14px}
 .tema:hover{border-color:var(--act)}
+/* Paneles bajos (~780x333): que la escena, la ayuda y el boton entren sin scroll. */
+@media (max-height:560px){
+  .lab{gap:8px;padding:10px 12px 12px;min-height:0}
+  .escena{width:min(86vw,720px,calc(100svh - 150px))}
+  .ayuda{font-size:12px;line-height:1.35}
+  .tema{padding:5px 10px;font-size:13px}
+}
 </style>
 </head>
 <body>

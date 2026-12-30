@@ -526,100 +526,77 @@ for (const s of [1, -1]) {
   addPart(s > 0 ? 'ear-right' : 'ear-left', [0.147 * s, 1.095, 0.016], faces);
 }
 
-// -------------------------------------------------------- COLA: RAÍZ + BOLA
-// Raíz de la cola: segmento facetado que nace en el lomo bajo (detrás, no en
-// el costado de la cadera), rodea la cadera a ras del suelo y entra en la
-// bola. Anillos en rombo (arriba / afuera / abajo / adentro) barridos a lo
-// largo de una polilínea; cada cara se orienta con la dirección radial de su
-// anillo.
-const TAIL_BALL_CENTER = [0.385, 0.160, 0.095]; // el zorro mira a +z; la bola
-                                               // queda al lado de la pata delantera
+// --------------------------------------------------------- COLA (continua)
+// Cola de zorro: un solo tubo facetado de sección hexagonal que nace fino en
+// el lomo bajo (radio ~0.026), rodea la cadera derecha a ras del suelo y va
+// engrosando de forma continua (0.026 → 0.043 → 0.068 → 0.096 → 0.118) hasta
+// una punta bushy en forma de lágrima, con lo blanco mirando al frente/arriba
+// y apoyada al lado de la pata delantera. No hay escalón ni bola aparte.
+const TAIL_PATH = [
+  [0.030, 0.132, -0.212], // dentro del cuerpo (lomo bajo)
+  [0.112, 0.113, -0.272], // asoma por atrás
+  [0.202, 0.093, -0.296], // rincón trasero de la cadera
+  [0.290, 0.078, -0.260], // costado trasero, bajando al piso
+  [0.355, 0.070, -0.182], // costado de la cadera, a ras del suelo
+  [0.396, 0.072, -0.086], // delante de la cadera
+  [0.422, 0.084, 0.014],  // empieza a ensanchar
+  [0.430, 0.104, 0.102],  // zona bushy, al lado de la pata
+  [0.416, 0.128, 0.176],  // bushy máximo
+  [0.385, 0.159, 0.237],  // redondeo hacia la punta
+];
+const TAIL_RADII = [0.026, 0.033, 0.044, 0.057, 0.071, 0.086, 0.100, 0.114, 0.120, 0.070];
+const TAIL_TIP = [0.342, 0.202, 0.322];  // vértice de la punta (lágrima alargada)
+const TAIL_TIPDIR = [-0.24, 0.38, 0.89]; // hacia dónde mira lo blanco de la punta
 {
-  const path = [
-    [0.055, 0.130, -0.235], // dentro del cuerpo (lomo bajo)
-    [0.150, 0.108, -0.298], // asoma por atrás
-    [0.285, 0.084, -0.286], // rodea el rincón trasero de la cadera
-    [0.375, 0.072, -0.200], // costado de la cadera, a ras del suelo
-    [0.412, 0.075, -0.085], // delante de la cadera
-    [0.400, 0.112, 0.034],  // entra en la bola (anillo dentro de la esfera inscrita)
-  ];
-  const radii = [0.044, 0.056, 0.070, 0.080, 0.086, 0.064];
-  const rings = path.map((C, i) => {
-    const prev = path[Math.max(0, i - 1)];
-    const next = path[Math.min(path.length - 1, i + 1)];
-    let tx = next[0] - prev[0], tz = next[2] - prev[2];
-    const tl = Math.hypot(tx, tz) || 1;
-    tx /= tl; tz /= tl;
-    // normal horizontal que apunta lejos del eje del cuerpo (x=0, z=-0.05)
-    let nx = tz, nz = -tx;
-    if (nx * C[0] + nz * (C[2] + 0.05) < 0) { nx = -nx; nz = -nz; }
-    const r = radii[i];
-    return {
-      C,
-      pts: [
-        [C[0], C[1] + r * 0.85, C[2]],                          // arriba
-        [C[0] + nx * r, C[1], C[2] + nz * r],                   // afuera
-        [C[0], Math.max(0.008, C[1] - r * 0.95), C[2]],         // abajo (piso)
-        [C[0] - nx * r, C[1], C[2] - nz * r],                   // adentro
-      ],
-    };
+  const n = TAIL_PATH.length;
+  const rings = TAIL_PATH.map((C, i) => {
+    const prev = TAIL_PATH[Math.max(0, i - 1)];
+    const next = TAIL_PATH[Math.min(n - 1, i + 1)];
+    const T = norm(sub(next, prev));                 // tangente 3D del camino
+    let S = cross([0, 1, 0], T);                     // horizontal, perpendicular
+    if (Math.hypot(S[0], S[1], S[2]) < 1e-4) S = cross([1, 0, 0], T);
+    S = norm(S);
+    const U = norm(cross(T, S));                     // "arriba" del anillo
+    const r = TAIL_RADII[i];
+    const pts = [];
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 2 - (k * Math.PI) / 3;     // 90°, 30°, -30°, -90°, -150°, 150°
+      const p = add(C, add(scale(S, Math.cos(a) * r), scale(U, Math.sin(a) * r)));
+      pts.push([p[0], Math.max(0.006, p[1]), p[2]]); // se apoya en el piso
+    }
+    return { C, pts };
   });
+  const tip = TAIL_TIP;
+  const tipDir = norm(TAIL_TIPDIR);
   const faces = [];
-  for (let i = 0; i < rings.length - 1; i++) {
+  const matFor = (dir, segIdx) => {
+    const nr = norm(dir);
+    if (segIdx >= 5 && dot(nr, tipDir) > 0.12) return 'cream'; // punta blanca
+    if (nr[1] < -0.55) return 'deep';                          // panza
+    return 'coat';
+  };
+  for (let i = 0; i < n - 1; i++) {
     const A = rings[i], B = rings[i + 1];
-    for (let k = 0; k < 4; k++) {
-      const j = (k + 1) % 4;
-      const dir = add(
-        add(sub(A.pts[k], A.C), sub(A.pts[j], A.C)),
-        add(sub(B.pts[k], B.C), sub(B.pts[j], B.C)),
-      );
-      const mat = k === 2 ? 'deep' : 'coat'; // panza interna en tono profundo
-      faces.push({ mat, dir, pts: [A.pts[k], A.pts[j], B.pts[j], B.pts[k]] });
+    for (let k = 0; k < 6; k++) {
+      const j = (k + 1) % 6;
+      const midA = scale(add(A.pts[k], A.pts[j]), 0.5);
+      const midB = scale(add(B.pts[k], B.pts[j]), 0.5);
+      const dir = sub(add(scale(midA, 0.5), scale(midB, 0.5)), scale(add(A.C, B.C), 0.5));
+      faces.push({ mat: matFor(dir, i), dir, pts: [A.pts[k], A.pts[j], B.pts[j], B.pts[k]] });
     }
   }
-  // tapas: la primera queda dentro del cuerpo y la última dentro de la bola
+  // punta en lágrima: abanico desde el último anillo al vértice
+  const last = rings[n - 1];
+  const fwd = norm(sub(tip, last.C));
+  for (let k = 0; k < 6; k++) {
+    const j = (k + 1) % 6;
+    const mid = scale(add(last.pts[k], last.pts[j]), 0.5);
+    const dir = add(sub(mid, last.C), scale(fwd, 0.06));
+    faces.push({ mat: matFor(dir, 99), dir, pts: [last.pts[k], last.pts[j], tip] });
+  }
+  // tapa de la base (queda dentro del cuerpo)
   faces.push({ mat: 'deep', dir: sub(rings[0].C, rings[1].C), pts: rings[0].pts });
-  faces.push({ mat: 'coat', dir: sub(rings[rings.length - 1].C, rings[rings.length - 2].C), pts: rings[rings.length - 1].pts });
-  addPart('tail-root', [0.25, 0.09, -0.15], faces);
-}
-
-// Icosaedro regular apoyado en el suelo, al lado de la pata delantera derecha
-// (del espectador) y algo adelantado; base naranja y punta blanca mirando al
-// frente/adentro.
-{
-  const PHI = (1 + Math.sqrt(5)) / 2;
-  const raw = [
-    [-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0],
-    [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
-    [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1],
-  ];
-  const icoFaces = [
-    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
-  ];
-  const R = 0.160;
-  const center = TAIL_BALL_CENTER;
-  const rx = 0.28, ry = 0.35;
-  const rot = (p) => {
-    const [x, y, z] = p;
-    const y1 = y * Math.cos(rx) - z * Math.sin(rx);
-    const z1 = y * Math.sin(rx) + z * Math.cos(rx);
-    const x2 = x * Math.cos(ry) + z1 * Math.sin(ry);
-    const z2 = -x * Math.sin(ry) + z1 * Math.cos(ry);
-    const sc = R / Math.hypot(x, y, z);
-    return [center[0] + x2 * sc, center[1] + y1 * sc, center[2] + z2 * sc];
-  };
-  const iv = raw.map(rot);
-  const tipDir = norm([-0.22, 0.36, 0.91]);
-  const faces = icoFaces.map(([a, b, c]) => {
-    const pts = [iv[a], iv[b], iv[c]];
-    const n = norm(newellNormal(pts));
-    const mat = dot(n, tipDir) > 0.30 ? 'cream' : (n[1] < -0.55 ? 'deep' : 'coat');
-    return { mat, pts };
-  });
-  addPart('tail-ball', center, faces);
+  addPart('tail', [0.30, 0.10, -0.05], faces);
 }
 
 // ------------------------------------------------------------------ EXPORT
@@ -629,6 +606,14 @@ export const FOX = {
   paletteHex: PALETTE_HEX,
   materials: Object.fromEntries(Object.entries(PALETTE_HEX).map(([k, v]) => [k, hexToRgb01(v)])),
   parts,
+  // Datos de la cola (mundo) para regiones del rig/atlas (fox-atlas.json).
+  tail: {
+    pathWorld: TAIL_PATH,
+    radiiWorld: TAIL_RADII,
+    tipWorld: TAIL_TIP,
+    bushyCenterWorld: TAIL_PATH[TAIL_PATH.length - 2],
+    bushyRadiusWorld: TAIL_RADII[TAIL_RADII.length - 2],
+  },
   stats: {
     vertices: V.length,
     triangles: T.length,

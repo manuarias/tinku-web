@@ -14,7 +14,7 @@ Retomar el zorro colorado como acento del sitio con un enfoque 3D facetado estil
 - S8: "la calidad en general del dibujo es mala, muy pixelada." — subir la resolución del atlas y muestrear suave (sin pixelado).
 - S9: "en lugar de salcar, me gustaría que se pare en 4 patas, pero no se si esto es muy complejo. o que botece." — reemplazar el salto por bostezo y pararse en 4 patas.
 - S10: "Lo que quiero es que se pare solo cuando el mouse se acerque bastante al zorro, cuando este lejo que bostece y lo siga con la mirada cuando esta a medio camino." — comportamiento por proximidad del puntero: lejos → bosteza; a medio camino → sigue con la mirada; bastante cerca → se para en 4 patas.
-- S11: "y todo el resto si avancemos" — avanzar con lo pendiente: optimización de peso de los assets e integración del zorro al sitio.
+- S11: "y todo el resto si avancemos" — avanzar con lo pendiente: optimización de peso de los assets e integración del zorro al sitio (versión grande en el hero primero; la mini queda para después: "Primero vamos por la versión grande., luego vemos la mini").
 
 ## Tasks
 
@@ -26,10 +26,11 @@ Retomar el zorro colorado como acento del sitio con un enfoque 3D facetado estil
 - T6 — Evaluación en navegador (S3): hecho. Feedback del usuario en L7, L8, L10, L14. route: parent. commit: none.
 - T7 — Cola orgánica + rebake (S6): hecho. commit: ba48bb9.
 - T8 — Calidad + cola aislada + bostezo (S7, S8, S9): hecho. commit: f8fae73.
-- T9 — Pose de pie en 4 patas (S9): hecho. Gate 89d8f98, pulido 987cc25, rig 2c946cb (atlas de pie 5760×3050 1.76 MB, proxy 3266 v / 6524 t recall ≥99.71%, rig por pose en JSON, motor de dos poses con disolución dithered y gesto `pararse`, verify-lab s5 36 checks OK). route: writer. commit: 89d8f98, 987cc25, 2c946cb.
-- T10 — Comportamiento por proximidad del puntero (S10): pendiente. Lejos → bosteza; a medio camino → sigue con la mirada; bastante cerca → se para en 4 patas; histéresis + debounce; touch/pointerleave/reduced-motion; textos de ayuda; verify-lab s6. route: writer. commit: pending.
-- T11 — Optimización de peso (S11): pendiente. Atlases a WebP (cwebp/dwebp disponibles como herramientas de desarrollo), lazy-load de la pose de pie, reporte de bytes y calidad; re-verify. route: writer. commit: pending.
-- T12 — Integración del zorro al sitio (S3, S11): pendiente. Guardián en el hero (canvas con el engine, assets optimizados en public/, carga diferida), a11y (role img, aria, teclado, reduced-motion), tema Noche/Papel, CSP/tests/build del sitio. route: writer. commit: pending.
+- T9 — Pose de pie en 4 patas (S9): hecho. Gate 89d8f98, pulido 987cc25, rig 2c946cb. route: writer. commit: 89d8f98, 987cc25, 2c946cb.
+- T10 — Comportamiento por proximidad del puntero (S10): hecho. Zonas con histéresis 0.10 y debounce 0.18 s: lejos (d ≥ 0.85) → bosteza ~1.2 s tras entrar y cada ~7 s; medio → sigue con la mirada; cerca (d ≤ 0.28) → se para solo y sostiene; arrastre congela zonas; touch/pointerleave/blur; reduced-motion estático; verify-lab s6 (45 checks). route: writer. commit: 5f4915d.
+- T11 — Optimización de peso (S11): hecho. Atlases a WebP q82 (alfa sin pérdida): sit 488,774 B + stand 550,140 B = 1.04 MB (−70%); primera carga 581,119 B (solo sentada); pose de pie 656,495 B a demanda; `encode-webp.mjs`. route: writer. commit: 5f4915d.
+- T12 — Integración del zorro al sitio (S11): hecho. Guardián en el hero (src/components/FoxGuardian.astro + src/scripts/fox-guardian.js), assets en public/zorro/ (1.24 MB), textos fox.aria/fox.help ES/EN, _headers /zorro/*, CSP sin hashes nuevos (script externo mismo origen), tests 39/39, build OK, capturas site-*.png. route: writer. commit: 07c76c4.
+- T13 — Modo mini (S11): pendiente de decisión. Zorro chico en el pie (paseo/saludo), reusando el engine y los assets ya optimizados. route: parent. commit: pending.
 
 ## Log
 
@@ -45,6 +46,8 @@ Retomar el zorro colorado como acento del sitio con un enfoque 3D facetado estil
 - L10 (usuario, feedback del lab): "ok mucho mejor. el lado del cuerpo pegado a la cola se mueve con la cola, queda raro. la calidad en general del dibujo es mala, muy pixelada. en lugar de salcar, me gustaría que se pare en 4 patas, pero no se si esto es muy complejo. o que botece." — T8 (S7, S8, S9) y T9.
 - L11 (evidencia): T8 commiteado en f8fae73; gate de pie en 89d8f98; pulido de pie en 987cc25.
 - L12 (usuario, decisión tras el gate de pie): "Pulir malla de pie y hornear rig".
-- L13 (evidencia): T9b commiteado en 2c946cb — rig de pie completo, motor de dos poses, gesto `pararse`, verify-lab s5 OK (36 checks), cobertura parada OK; doc commiteado en 8b46b70.
+- L13 (evidencia): T9b commiteado en 2c946cb; doc commiteado en 8b46b70.
 - L14 (usuario): "vamos con todo. Lo que quiero es que se pare solo cuando el mouse se acerque bastante al zorro, cuando este lejo que bostece y lo siga con la mirada cuando esta a medio camino. y todo el resto si avancemos" — abre S10, S11 y T10–T12.
-- L15 (evidencia): T10 + T11 en curso (proximidad del puntero + optimización de peso); T12 (integración al sitio) a continuación.
+- L15 (evidencia): T10 + T11 commiteados en 5f4915d (proximidad s6 45 checks; WebP 1.04 MB; primera carga 581 KB; pose de pie a demanda 656 KB).
+- L16 (usuario): "ok, genial. donde se integraría? Primero vamos por la versión grande., luego vemos la mini" — la integración va al hero (columna derecha del hero-grid en desktop; debajo del copy en mobile); la mini queda para después.
+- L17 (evidencia): T12 commiteado en 07c76c4 — guardián en el hero, assets en public/zorro/, tests 39/39 OK, build OK, capturas site-*.png; preview local en :4321.

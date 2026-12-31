@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import translations from '../data/translations.json';
+import FoxGuardian from './FoxGuardian.astro';
 
 interface Props {
   lang: 'es' | 'en';
@@ -142,14 +143,19 @@ const jsonLd = {
 
       <main id="contenido" tabindex="-1">
         <section class="hero" aria-label="Presentación">
-          <p class="role">{t['hero.role']}</p>
-          <h1>Emanuel Arias</h1>
-          <p class="lead">{t['hero.lead']}</p>
-          <div class="here">
-            <span class="loc"><Fragment set:html={ICON_WAVE} />{t['hero.loc']}</span>
-            <a href="mailto:arias.emanuel@gmail.com"><Fragment set:html={ICON_MAIL} />arias.emanuel@gmail.com</a>
-            <a href="https://github.com/manuarias" rel="noopener"><Fragment set:html={ICON_GITHUB} />GitHub</a>
-            <a href="https://www.linkedin.com/in/ariasemanuel" rel="noopener"><Fragment set:html={ICON_LINKEDIN} />LinkedIn</a>
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <p class="role">{t['hero.role']}</p>
+              <h1>Emanuel Arias</h1>
+              <p class="lead">{t['hero.lead']}</p>
+              <div class="here">
+                <span class="loc"><Fragment set:html={ICON_WAVE} />{t['hero.loc']}</span>
+                <a href="mailto:arias.emanuel@gmail.com"><Fragment set:html={ICON_MAIL} />arias.emanuel@gmail.com</a>
+                <a href="https://github.com/manuarias" rel="noopener"><Fragment set:html={ICON_GITHUB} />GitHub</a>
+                <a href="https://www.linkedin.com/in/ariasemanuel" rel="noopener"><Fragment set:html={ICON_LINKEDIN} />LinkedIn</a>
+              </div>
+            </div>
+            <FoxGuardian lang={lang} />
           </div>
         </section>
 

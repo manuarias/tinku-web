@@ -1,0 +1,120 @@
+{
+  "format": "fox-proxy-mesh v2",
+  "pose": "stand",
+  "bin": "fox-proxy-mesh-stand.bin",
+  "layout": {
+    "header": "u16 vertexCount, u16 indexCount, u16 weightChannels (8), u16 reserved (little-endian)",
+    "vertices": "int16[vertexCount*3] = p * 32767 (atributo p normalizado, como collie.bin)",
+    "weights": "uint8[vertexCount*8] = peso * 255 (0..255 → 0..1), orden weightChannels; atributos vec4 wA=(head,jaw,earL,earR) y wB=(legL,legR,torso,tail)",
+    "indices": "u16[indexCount], 3 por triángulo",
+    "bytes": 84876
+  },
+  "weightChannels": [
+    "head",
+    "jaw",
+    "earL",
+    "earR",
+    "legL",
+    "legR",
+    "torso",
+    "tail"
+  ],
+  "weightNote": "pesos por vértice = 1 - (dist_canal - dist_min)/blend contra las piezas reales de fox-mesh-stand.mjs; la cola (canal tail) no comparte vértice con torso/cadera",
+  "channelParts": {
+    "head": [
+      "head",
+      "nose",
+      "eye-left",
+      "eye-right",
+      "mouth",
+      "jaw",
+      "tongue",
+      "ear-left",
+      "ear-right"
+    ],
+    "jaw": [
+      "jaw",
+      "tongue"
+    ],
+    "earL": [
+      "ear-left"
+    ],
+    "earR": [
+      "ear-right"
+    ],
+    "legL": [
+      "leg-left"
+    ],
+    "legR": [
+      "leg-right"
+    ],
+    "torso": [
+      "body",
+      "bib",
+      "neck",
+      "hind-left",
+      "hind-right"
+    ],
+    "tail": [
+      "tail"
+    ]
+  },
+  "weightBlend": 0.012,
+  "weightCounts": {
+    "head": 1144,
+    "jaw": 33,
+    "earL": 157,
+    "earR": 153,
+    "legL": 257,
+    "legR": 247,
+    "torso": 1449,
+    "tail": 210
+  },
+  "vertexCount": 3266,
+  "indexCount": 19572,
+  "triangleCount": 6524,
+  "space": "model-p: es el atributo `p` del shader; q = p * 430",
+  "qScale": 430,
+  "worldToP": "p = world - [0, 0.618558, -0.1495]",
+  "pToWorld": "world = p + [0, 0.618558, -0.1495]",
+  "worldToQ": "q = (world - [0, 0.618558, -0.1495]) * 430 = p * 430",
+  "boundsP": {
+    "min": [
+      -0.385,
+      -0.619,
+      -0.918
+    ],
+    "max": [
+      0.383,
+      0.677,
+      0.923
+    ]
+  },
+  "boundsQ": {
+    "min": [
+      -165.55,
+      -265.98,
+      -394.917
+    ],
+    "max": [
+      164.69,
+      291.3,
+      397.009
+    ]
+  },
+  "grid": {
+    "cell": 0.024,
+    "cols": 36,
+    "rows": 58,
+    "includedCells": 994,
+    "activeNodes": 1112,
+    "rimEdges": 366,
+    "layers": 2,
+    "extraCells": 454,
+    "weights": 8,
+    "zPadFront": 0.012,
+    "zPadBack": 0.012,
+    "note": "cáscara cerrada: tapa frontal (z máximo) + tapa trasera (z mínimo) + canto; una celda entra si su subgrilla 5×5 toca la silueta"
+  },
+  "atlas": "ver fox-atlas-stand.json (mismo directorio)"
+}

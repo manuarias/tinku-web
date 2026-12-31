@@ -161,6 +161,10 @@ test('cache rules: immutable for /_astro/* and one week for icons/og image', () 
     assert.match(cache, /\bpublic\b/, `${path} must be public`);
     assert.match(cache, /\bmax-age=604800\b/, `${path} must cache for 604800s`);
   }
+
+  const foxCache = headerValue('/zorro/*', 'Cache-Control');
+  assert.match(foxCache, /\bpublic\b/, '/zorro/* must be public');
+  assert.match(foxCache, /\bmax-age=604800\b/, '/zorro/* must cache for 604800s');
 });
 
 test('built pages load no external resources', () => {

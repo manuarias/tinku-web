@@ -1,0 +1,27 @@
+---
+import translations from '../data/translations.json';
+
+interface Props {
+  lang: 'es' | 'en';
+}
+
+const { lang } = Astro.props;
+const t = translations[lang];
+---
+
+<div class="fox-wrap" data-fox-wrap>
+  <div
+    class="fox-guardian"
+    role="img"
+    tabindex="0"
+    aria-label={t['fox.aria']}
+    data-fox-guardian
+    data-fox-base="/zorro/"
+  >
+    <canvas class="fox-canvas" width="720" height="720" aria-hidden="true"></canvas>
+  </div>
+</div>
+
+<script>
+  import '../scripts/fox-guardian.js';
+</script>

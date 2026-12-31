@@ -32,7 +32,8 @@
     "theme.paper": "Papel",
     "theme.night": "Noche",
     "theme.toLight": "Cambiar al tema claro",
-    "theme.toDark": "Cambiar al tema oscuro"
+    "theme.toDark": "Cambiar al tema oscuro",
+    "fox.aria": "Zorro colorado de papel en 3D: arrastralo para girarlo o usá las flechas; hacé clic o presioná Enter para que bostece. Si acercás el puntero se para en cuatro patas, a media distancia te sigue con la mirada y de lejos bosteza."
   },
   "en": {
     "meta.title": "Emanuel Arias — Software developer",
@@ -67,6 +68,7 @@
     "theme.paper": "Paper",
     "theme.night": "Night",
     "theme.toLight": "Switch to light theme",
-    "theme.toDark": "Switch to dark theme"
+    "theme.toDark": "Switch to dark theme",
+    "fox.aria": "Papercraft red fox in 3D: drag to turn it or use the arrow keys; click or press Enter to make it yawn. Move the pointer close and it stands on four legs, at medium distance it follows you with its gaze, and from afar it yawns."
   }
 }

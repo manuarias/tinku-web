@@ -1,5 +1,5 @@
 // Verificación del lab del zorro (T5) en Chrome headless por CDP.
-// Uso: node design/zorro-colorado/3d-lab/verify-lab.mjs s1|s2|s3|s4|s5
+// Uso: node design/zorro-colorado/3d-lab/verify-lab.mjs s1|s2|s3|s4|s5|s6
 // Guarda capturas en design/zorro-colorado/3d-lab/verify/.
 
 import { servir, lanzarChrome } from './verify-lib.mjs';
@@ -11,8 +11,8 @@ const url = srv.url + '/fox-lab.html';
 const log = [];
 const ok = (cond, txt) => { log.push((cond ? 'ok  ' : 'FALLA ') + txt); if (!cond) process.exitCode = 1; };
 
-async function abrirLab() {
-  await ch.abrir(url);
+async function abrirLab(qs = '') {
+  await ch.abrir(url + qs);
   await ch.esperar('window.zorro && window.zorro.listo');
   await ch.evalJs('document.fonts.ready.then(()=>true)');
 }
@@ -26,6 +26,7 @@ const media = (rm) => ch.cmd('Emulation.setEmulatedMedia', {
 // en un yaw entero la silueta y el color deben coincidir texel a texel.
 const compararFrame = (k, pose = 'sit') => ch.evalJs(`(async () => {
   const STEP = Math.PI * 2 / 40;
+  await window.zorro.cargarPose('${pose}');
   window.zorro.setPose('${pose}');
   window.zorro.fijar({ giro: -${k} * STEP });
   const c = document.getElementById('lienzo');
@@ -33,7 +34,9 @@ const compararFrame = (k, pose = 'sit') => ch.evalJs(`(async () => {
   const lado = c.width;
   const px = new Uint8Array(lado * lado * 4);
   gl.readPixels(0, 0, lado, lado, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  const bmp = await createImageBitmap(await (await fetch('./renders/atlas/${pose === 'stand' ? 'fox-atlas-stand' : 'fox-atlas'}.png')).blob());
+  // T11: el runtime usa el atlas WebP; se compara contra el mismo WebP decodificado
+  // por el navegador (misma decodificación que muestrea el motor).
+  const bmp = await createImageBitmap(await (await fetch('./renders/atlas/${pose === 'stand' ? 'fox-atlas-stand' : 'fox-atlas'}.webp')).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const oc = new OffscreenCanvas(bmp.width, bmp.height);
   const octx = oc.getContext('2d');
   octx.drawImage(bmp, 0, 0);
@@ -337,7 +340,9 @@ const etapas = {
           if (!enBoca(col, row)) continue;
           if (a[i + 3] > 127) opacos++;
           const r = a[i], g = a[i + 1], b = a[i + 2];
-          if (a[i + 3] > 127 && r > 165 && g > 70 && g < 150 && b > 70 && b < 150 && r - g > 50 && Math.abs(g - b) < 35) rosa++;
+          // lengua del bostezo = vec3(0.84,0.44,0.42) ≈ (214,112,107); predicado
+          // ajustado a ese rosa para no confundir bordes naranja/crema (WebP con pérdida).
+          if (a[i + 3] > 127 && r > 180 && g >= 80 && g <= 140 && b >= 80 && b <= 140 && r - g > 70 && Math.abs(g - b) < 20) rosa++;
           if (a[i + 3] > 127 && r >= 30 && r <= 58 && g < 34 && b < 30) vino++;
         }
         return { rosa, vino, opacos };
@@ -515,6 +520,7 @@ const etapas = {
     // sentado, gestos en la pose parada y transición disuelta con 'pararse'.
     await media(true);
     await abrirLab();
+    await ch.evalJs("window.zorro.cargarPose('stand').then(() => true)");
 
     // 1) Yaws enteros contra el atlas parado.
     for (const [deg, k] of [[0, 0], [90, 30], [180, 20], [250, 12]]) {
@@ -621,7 +627,7 @@ const etapas = {
           const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
           if (!enBoca(col, row)) continue;
           const r = a[i], g = a[i + 1], b = a[i + 2];
-          if (r > 165 && g > 70 && g < 150 && b > 70 && b < 150 && r - g > 50 && Math.abs(g - b) < 35) rosa++;
+          if (r > 180 && g >= 80 && g <= 140 && b >= 80 && b <= 140 && r - g > 70 && Math.abs(g - b) < 20) rosa++;
           if (r >= 30 && r <= 58 && g < 34 && b < 30) vino++;
           if (r < 110 && g < 90) oscuros++;
         }
@@ -713,6 +719,239 @@ const etapas = {
     ok(vuelveDisol && rVuelta.cobertura > 20000 && rVuelta.borde === 0, `pararse: disolución parado→sentado (${rVuelta.cobertura} px, borde=${rVuelta.borde})`);
     const sentado = await esperarHasta("window.zorro.estado.pose === 'sit' && window.zorro.estado.transicion === null", 60000);
     ok(sentado, 'pararse: vuelve a sentarse solo');
+  },
+
+  async s6() {
+    // T10 + T11: comportamiento por proximidad del puntero (zonas lejos /
+    // medio / cerca con histéresis y debounce) y carga diferida de la pose
+    // parada (atlas WebP).
+    // 1) Movimiento reducido: el puntero cerca no para ni bosteza.
+    await media(true);
+    await abrirLab();
+    const c0 = await ch.evalJs(`(() => { const b = document.getElementById('escena').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.51, w: b.width }; })()`);
+    await ch.evalJs(`window.dispatchEvent(new PointerEvent('pointermove', { clientX: ${c0.x}, clientY: ${c0.y}, pointerType: 'mouse', bubbles: true })), 1`);
+    await new Promise((ok) => setTimeout(ok, 700));
+    const rm = await ch.evalJs('({ t: window.zorro.estado.t, pose: window.zorro.estado.pose, bosteza: window.zorro.pose.bosteza })');
+    ok(rm.t === 0 && rm.pose === 'sit' && rm.bosteza === 0, `movimiento reducido: puntero cerca no para ni bosteza (t=${rm.t}, pose=${rm.pose}, bosteza=${rm.bosteza})`);
+
+    // 2) Puntero real (CDP) en las tres zonas, con carga diferida.
+    await media(false);
+    await abrirLab();
+    const carga0 = await ch.evalJs('({ poses: window.zorro.poses, bytes: window.zorro.bytes })');
+    ok(carga0.poses.length === 1 && carga0.poses[0] === 'sit' && carga0.bytes.sit > 0 && carga0.bytes.stand === undefined,
+      `carga inicial sólo la pose sentada (${carga0.poses.join(',')}, ${carga0.bytes.sit} B)`);
+    const geo = await ch.evalJs(`(() => { const b = document.getElementById('escena').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.51, w: b.width }; })()`);
+    const pt = (dx, dy) => ({ x: Math.round(geo.x + dx * geo.w), y: Math.round(geo.y + dy * geo.w) });
+    const moverA = async (dx, dy) => {
+      const p = pt(dx, dy);
+      await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+      return p;
+    };
+    const sondear = async (expr, ms) => {
+      const fin = Date.now() + ms;
+      while (Date.now() < fin) { if (await ch.evalJs(expr)) return true; await new Promise((ok) => setTimeout(ok, 50)); }
+      return false;
+    };
+
+    // 2a) LEJOS: sentado y bosteza al rato; repite.
+    await moverA(0.6, 0.68);
+    ok(await sondear("window.zorro.estado.seguimiento === true && window.zorro.estado.zona === 'lejos'", 4000), 'lejos: el puntero lejano deja la zona lejos');
+    ok(await sondear("window.zorro.estado.pose === 'sit'", 4000), 'lejos: se queda sentado');
+    const yawn1 = await sondear('window.zorro.pose.bosteza > 0.5', 12000);
+    const p1 = await ch.evalJs('({ pose: window.zorro.estado.pose, zona: window.zorro.estado.zona })');
+    ok(yawn1 && p1.pose === 'sit', `lejos: bosteza al rato de alejarse (${yawn1 ? 'observado' : 'no observado'}, pose ${p1.pose})`);
+    if (yawn1) log.push('captura ' + (await ch.captura('s6-lejos-bosteza')));
+    await sondear('window.zorro.pose.bosteza === 0', 8000);
+    const yawn2 = await sondear('window.zorro.pose.bosteza > 0.5', 40000);
+    ok(yawn2, 'lejos: vuelve a bostezar (periódico)');
+
+    // 2b) MEDIO: sentado, sigue con la mirada, sin bostezo forzado.
+    await moverA(0.5, 0);
+    ok(await sondear("window.zorro.estado.zona === 'medio'", 4000), 'medio: el puntero a media distancia entra en medio');
+    ok(await ch.evalJs("window.zorro.estado.pose === 'sit'"), 'medio: sentado');
+    await sondear('window.zorro.pose.bosteza === 0', 8000);
+    const miraDer = await sondear('window.zorro.pose.cabeza[0] > 0.3', 6000);
+    const cDer = await ch.evalJs('window.zorro.pose.cabeza.slice()');
+    ok(miraDer, `medio: mira al puntero a la derecha (yaw ${cDer[0].toFixed(2)}, pitch ${cDer[1].toFixed(2)})`);
+    log.push('captura ' + (await ch.captura('s6-medio-mira')));
+    await moverA(-0.5, -0.3);
+    const miraIzq = await sondear('window.zorro.pose.cabeza[0] < -0.3 && window.zorro.pose.cabeza[1] > 0.1', 6000);
+    const cIzq = await ch.evalJs('window.zorro.pose.cabeza.slice()');
+    ok(miraIzq, `medio: sigue al puntero a la izquierda/arriba (yaw ${cIzq[0].toFixed(2)}, pitch ${cIzq[1].toFixed(2)})`);
+    let bostezoEnMedio = false;
+    const finMedio = Date.now() + 3000;
+    while (Date.now() < finMedio && !bostezoEnMedio) {
+      bostezoEnMedio = await ch.evalJs('window.zorro.pose.bosteza > 0.05');
+      await new Promise((ok) => setTimeout(ok, 60));
+    }
+    ok(!bostezoEnMedio, 'medio: no fuerza bostezo');
+
+    // 2c) CERCA: se para solo (anticipación + disolución), sostiene, y carga
+    //     la pose parada a demanda.
+    await moverA(0.15, 0);
+    ok(await sondear("window.zorro.estado.zona === 'cerca'", 4000), 'cerca: el puntero sobre el zorro entra en cerca');
+    const enDisol = await sondear('window.zorro.estado.transicion !== null', 8000);
+    ok(enDisol, 'cerca: arranca la transición a parado (disolución)');
+    const parado = await sondear("window.zorro.estado.pose === 'stand' && window.zorro.estado.transicion === null", 20000);
+    ok(parado, 'cerca: queda parado en cuatro patas');
+    const carga1 = await ch.evalJs('({ poses: window.zorro.poses, bytes: window.zorro.bytes })');
+    ok(carga1.poses.includes('stand') && carga1.bytes.stand > 0 && carga1.bytes.stand < carga1.bytes.sit * 1.6,
+      `pose parada cargada a demanda (${carga1.bytes.stand} B; total ${carga1.bytes.sit + carga1.bytes.stand} B)`);
+    const miraCerca = await sondear('window.zorro.pose.cabeza[0] > 0.15', 6000);
+    ok(miraCerca, 'cerca: parado también mira al puntero');
+    log.push('captura ' + (await ch.captura('s6-cerca-parado')));
+    const rCerca = await ch.evalJs('window.zorro.resumen()');
+    ok(rCerca.cobertura > 20000 && rCerca.borde === 0, `cerca: parado entero y sin recorte (${rCerca.cobertura} px, borde=${rCerca.borde})`);
+    await new Promise((ok) => setTimeout(ok, 1800));
+    ok(await ch.evalJs("window.zorro.estado.pose === 'stand' && window.zorro.estado.zona === 'cerca'"), 'cerca: sostiene la pose parada mientras el puntero sigue cerca');
+
+    // 2d) Al alejarse se sienta; histéresis sin parpadeo de zona.
+    await moverA(0.5, 0);
+    ok(await sondear("window.zorro.estado.zona === 'medio'", 4000), 'se aleja a medio: vuelve a medio');
+    ok(await sondear("window.zorro.estado.pose === 'sit' && window.zorro.estado.transicion === null", 20000), 'se aleja a medio: se sienta');
+    await moverA(0.33, 0);
+    await new Promise((ok) => setTimeout(ok, 1400));
+    const h1 = await ch.evalJs('({ zona: window.zorro.estado.zona, pose: window.zorro.estado.pose })');
+    ok(h1.zona === 'medio' && h1.pose === 'sit', `histéresis: a 0.33 no entra en cerca (zona ${h1.zona}, pose ${h1.pose})`);
+    await moverA(0.25, 0);
+    ok(await sondear("window.zorro.estado.zona === 'cerca'", 4000), 'histéresis: a 0.25 sí entra en cerca');
+    await moverA(0.34, 0);
+    await new Promise((ok) => setTimeout(ok, 1400));
+    ok(await ch.evalJs("window.zorro.estado.zona === 'cerca'"), 'histéresis: desde cerca se queda en cerca a 0.34 (no parpadea)');
+
+    // 3) Máquina de zonas determinista (bucle rAF pausado + paso manual):
+    //    debounce, tiempos del bostezo, histéresis, arrastre, pointerleave,
+    //    blur y touch.
+    await abrirLab();
+    const det = await ch.evalJs(`(async () => {
+      const z = window.zorro;
+      // la pose parada se carga a demanda (T11): se precarga para poder avanzar
+      // el paso a paso sin ceder el hilo al fetch
+      await z.cargarPose('stand');
+      z.pausar(true);
+      const b = document.getElementById('escena').getBoundingClientRect();
+      const w = b.width, cx = b.left + w / 2, cy = b.top + w * 0.51;
+      const mover = (dx, dy) => window.dispatchEvent(new PointerEvent('pointermove', { clientX: cx + dx * w, clientY: cy + dy * w, pointerType: 'mouse', bubbles: true }));
+      const pasoN = (seg, dt = 0.05) => { const n = Math.round(seg / dt); for (let i = 0; i < n; i++) z.paso(dt); };
+      const est = () => ({ zona: z.estado.zona, pose: z.estado.pose, trans: z.estado.transicion, bosteza: +z.pose.bosteza.toFixed(2), t: +z.estado.t.toFixed(2), anticipa: +z.pose.anticipa.toFixed(2) });
+      const out = {};
+
+      // lejos: sin bostezo antes de ~1.2 s, bostezo a los ~1.2 s, período ~7 s
+      mover(0.6, 0.68);
+      pasoN(0.9);
+      out.lejosAntes = est();
+      let tYawn = null, tYawn2 = null;
+      for (let i = 0; i < 400 && tYawn === null; i++) { z.paso(0.05); if (z.pose.bosteza > 0.5) tYawn = z.estado.t; }
+      for (let i = 0; i < 400 && tYawn2 === null; i++) { z.paso(0.05); if (z.estado.t > tYawn + 1.5 && z.pose.bosteza > 0.5) tYawn2 = z.estado.t; }
+      out.tYawn = tYawn; out.tYawn2 = tYawn2;
+      out.lejosTarde = est();
+
+      // debounce: 0.10 s en medio no cambia la zona; 0.20 s sí
+      mover(0.5, 0);
+      pasoN(0.10);
+      out.debounceCorto = est();
+      pasoN(0.15);
+      out.debounceLargo = est();
+      // medio: sin bostezo forzado en 3 s
+      pasoN(1.5);
+      let bostezoMedio = false;
+      for (let i = 0; i < 60; i++) { z.paso(0.05); if (z.pose.bosteza > 0.05) bostezoMedio = true; }
+      out.bostezoMedio = bostezoMedio;
+      // cerca: debounce → anticipación (bob) → disolución → parado
+      mover(0, 0);
+      pasoN(0.10);
+      out.cercaDebounce = est();
+      pasoN(0.15);
+      out.cercaZona = est();
+      pasoN(0.20);
+      out.cercaAnticipa = est();
+      let maxTrans = 0;
+      for (let i = 0; i < 30; i++) { z.paso(0.05); if (z.estado.transicion > maxTrans) maxTrans = z.estado.transicion; }
+      out.cercaMaxTrans = +maxTrans.toFixed(2);
+      out.cercaFinal = est();
+      // histéresis cerca: 0.33 y 0.37 siguen en cerca; 0.42 sale a medio
+      mover(0.33, 0); pasoN(1.0); out.hCerca33 = est();
+      mover(0.37, 0); pasoN(1.0); out.hCerca37 = est();
+      mover(0.42, 0); pasoN(0.3); out.hSale42 = est();
+      pasoN(0.6); out.hSentado = est();
+      // histéresis lejos desde medio: 0.78 sigue en medio; 0.91 pasa a lejos; 0.78 sigue lejos; 0.70 vuelve a medio
+      mover(0.6, 0.5); pasoN(1.0); out.hMedio78 = est();
+      mover(0.6, 0.68); pasoN(0.3); out.hLejos91 = est();
+      mover(0.6, 0.5); pasoN(1.0); out.hLejos78 = est();
+      mover(0.5, 0.5); pasoN(0.3); out.hMedio70 = est();
+      // cruce breve por cerca (< debounce) no cambia la zona
+      mover(0, 0); pasoN(0.10); mover(0.5, 0); pasoN(0.6); out.cruceBreve = est();
+      // pointerleave → lejos y se sienta
+      mover(0, 0); pasoN(0.5);
+      document.dispatchEvent(new PointerEvent('pointerleave'));
+      pasoN(0.3); out.trasLeave = est();
+      pasoN(0.8); out.trasLeaveSentado = est();
+      // blur → lejos
+      mover(0, 0); pasoN(0.6);
+      window.dispatchEvent(new Event('blur'));
+      pasoN(0.3); out.trasBlur = est();
+      // touch: tocando cerca se para; al soltar (sin hover) → lejos y se sienta
+      const esc = document.getElementById('escena');
+      esc.dispatchEvent(new PointerEvent('pointerdown', { clientX: cx, clientY: cy, pointerType: 'touch', pointerId: 7, bubbles: true }));
+      pasoN(0.5); out.touchCerca = est();
+      pasoN(0.8); out.touchParado = est();
+      esc.dispatchEvent(new PointerEvent('pointercancel', { clientX: cx, clientY: cy, pointerType: 'touch', pointerId: 7, bubbles: true }));
+      pasoN(0.3); out.touchSuelta = est();
+      pasoN(0.8); out.touchSentado = est();
+      // arrastre: congela las zonas; al soltar se resuelve
+      out.zonaAntesDrag = z.estado.zona;
+      z.pausar(false);
+      return out;
+    })()`);
+    ok(det.lejosAntes.zona === 'lejos' && det.lejosAntes.pose === 'sit' && det.lejosAntes.bosteza === 0,
+      `lejos: sigue sentado y sin bostezo a los 0.9 s (${JSON.stringify(det.lejosAntes)})`);
+    ok(det.tYawn !== null && det.tYawn > 1.2 && det.tYawn < 1.6, `lejos: primer bostezo ~1.2 s tras alejarse (a los ${det.tYawn === null ? '—' : det.tYawn.toFixed(2)} s de animación)`);
+    ok(det.tYawn2 !== null && det.tYawn2 - det.tYawn > 6 && det.tYawn2 - det.tYawn < 8, `lejos: bosteza cada ~7 s (período ${det.tYawn2 === null ? '—' : (det.tYawn2 - det.tYawn).toFixed(2)} s)`);
+    ok(det.debounceCorto.zona === 'lejos' && det.debounceLargo.zona === 'medio', `debounce 0.18 s: 0.10 s no cambia, 0.25 s sí (${det.debounceCorto.zona} → ${det.debounceLargo.zona})`);
+    ok(det.bostezoMedio === false, 'medio: sin bostezo forzado en 3 s de animación');
+    ok(det.cercaDebounce.zona === 'medio' && det.cercaZona.zona === 'cerca', 'cerca: entra tras el debounce');
+    ok(det.cercaAnticipa.anticipa > 0.4 && det.cercaAnticipa.pose === 'sit', `cerca: anticipación (bob ${det.cercaAnticipa.anticipa}) antes de la disolución`);
+    ok(det.cercaMaxTrans > 0.3 && det.cercaFinal.pose === 'stand' && det.cercaFinal.trans === null, `cerca: disolución (máx ${det.cercaMaxTrans}) y queda parado`);
+    ok(det.hCerca33.zona === 'cerca' && det.hCerca37.zona === 'cerca' && det.hCerca33.pose === 'stand', `histéresis cerca: 0.33 y 0.37 siguen en cerca (${det.hCerca33.zona}, ${det.hCerca37.zona})`);
+    ok(det.hSale42.zona === 'medio' && det.hSentado.pose === 'sit', 'histéresis cerca: a 0.42 sale a medio y se sienta');
+    ok(det.hMedio78.zona === 'medio' && det.hLejos91.zona === 'lejos', `histéresis lejos: 0.78 sigue en medio, 0.91 pasa a lejos (${det.hMedio78.zona} → ${det.hLejos91.zona})`);
+    ok(det.hLejos78.zona === 'lejos' && det.hMedio70.zona === 'medio', `histéresis lejos: desde lejos 0.78 sigue lejos, 0.70 vuelve a medio (${det.hLejos78.zona} → ${det.hMedio70.zona})`);
+    ok(det.cruceBreve.zona === 'medio' && det.cruceBreve.pose === 'sit', `debounce: un cruce breve por cerca no cambia la zona (${det.cruceBreve.zona})`);
+    ok(det.trasLeave.zona === 'lejos' && det.trasLeaveSentado.pose === 'sit', `pointerleave → lejos y se sienta (${det.trasLeave.zona} → ${det.trasLeaveSentado.pose})`);
+    ok(det.trasBlur.zona === 'lejos', `blur de la ventana → lejos (${det.trasBlur.zona})`);
+    ok(det.touchCerca.zona === 'cerca' && det.touchParado.pose === 'stand', `touch: tocando cerca se para (${det.touchCerca.zona}, ${det.touchParado.pose})`);
+    ok(det.touchSuelta.zona === 'lejos' && det.touchSentado.pose === 'sit', `touch: al soltar (sin hover) → lejos y se sienta (${det.touchSuelta.zona}, ${det.touchSentado.pose})`);
+
+    // 4) Arrastre: congela las zonas y se resuelve al soltar.
+    await ch.evalJs('window.zorro.pausar(true), 1');
+    await moverA(0.5, 0);
+    await ch.evalJs('window.zorro.paso(0.3), 1');
+    const zPre = await ch.evalJs('window.zorro.estado.zona');
+    const pDrag = pt(0, 0);
+    await ch.cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: pDrag.x, y: pDrag.y, button: 'left', buttons: 1, clickCount: 1 });
+    await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pDrag.x + 24, y: pDrag.y, buttons: 1 });
+    await ch.evalJs('for (let i = 0; i < 20; i++) window.zorro.paso(0.05); 1');
+    const durante = await ch.evalJs('({ zona: window.zorro.estado.zona, pose: window.zorro.estado.pose, arr: window.zorro.estado.arrastrando })');
+    ok(durante.arr === true && durante.zona === zPre && durante.pose === 'sit', `arrastrando: las zonas quedan congeladas (${zPre} → ${durante.zona}, pose ${durante.pose})`);
+    await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pDrag.x + 24, y: pDrag.y, button: 'left', buttons: 0, clickCount: 1 });
+    await ch.evalJs('for (let i = 0; i < 24; i++) window.zorro.paso(0.05); 1');
+    const trasSoltar = await ch.evalJs('({ zona: window.zorro.estado.zona, pose: window.zorro.estado.pose })');
+    ok(trasSoltar.zona === 'cerca', `al soltar el arrastre se resuelve la zona (${trasSoltar.zona})`);
+    await ch.evalJs('for (let i = 0; i < 30; i++) window.zorro.paso(0.05); 1');
+    ok(await ch.evalJs("window.zorro.estado.pose === 'stand'"), 'al soltar el arrastre con el puntero cerca, se para');
+
+    // 5) Carga fallida de la pose parada: queda sentado, sin errores.
+    await abrirLab('?fallaParado=1');
+    const fallo = await ch.evalJs(`(() => {
+      const z = window.zorro;
+      z.pausar(true);
+      const b = document.getElementById('escena').getBoundingClientRect();
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: b.left + b.width / 2, clientY: b.top + b.height * 0.51, pointerType: 'mouse', bubbles: true }));
+      for (let i = 0; i < 40; i++) z.paso(0.05);
+      return { zona: z.estado.zona, pose: z.estado.pose, error: z.estado.errorPose, poses: z.poses, trans: z.estado.transicion };
+    })()`);
+    ok(fallo.zona === 'cerca' && fallo.pose === 'sit' && fallo.error === 'stand' && !fallo.poses.includes('stand'),
+      `si falla la carga de la pose parada, queda sentado (pose ${fallo.pose}, error ${fallo.error})`);
   },
 };
 

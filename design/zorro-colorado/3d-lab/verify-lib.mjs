@@ -19,6 +19,7 @@ const TIPOS = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.bin': 'application/octet-stream',
 };
 

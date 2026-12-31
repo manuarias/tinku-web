@@ -1,4 +1,4 @@
-// Motor WebGL del zorro colorado, lab tipo collie (T5 + T8 + T9b). Sólo lab: no se publica.
+// Motor WebGL del zorro colorado, lab tipo collie (T5 + T8 + T9b + T10 + T11). Sólo lab: no se publica.
 // Técnica copiada del collie de ram4.dev (ver .lab/collie/vendor/collie.js como
 // referencia): atlas de 40 vistas + malla proxy 3D + deformación por regiones en
 // el vertex shader + lookup de frame en el fragment shader.
@@ -10,14 +10,24 @@
 // poses es una disolución tramada (hash por píxel) al mismo yaw.
 //
 // Espacio de trabajo: q = p * rig.qScale (el atributo `p` normalizado del proxy).
+//
+// Comportamiento (T10): cuando hay puntero rastreado, la pose y los gestos los
+// manejan tres zonas por distancia al zorro (en lados del recuadro): cerca
+// (<=0.28) → se para; medio (0.28..0.85) → sentado y sigue con la mirada;
+// lejos (>=0.85, o el puntero se fue / blur / touch suelto) → sentado y bosteza
+// cada ~7 s. Histéresis 0.10 y debounce 0.18 s; arrastrando se congela. Sin
+// puntero rastreado corre la rotación genérica de gestos (T9b).
 
 const STEP = (Math.PI * 2) / 40;              // 9° por vista
 const C8 = Math.cos((8 * Math.PI) / 180);     // elevación horneada del atlas
 const S8 = Math.sin((8 * Math.PI) / 180);
 
+// T11: el motor carga los atlas WebP (los PNG de renders/atlas/ son maestros de
+// build; ver encode-webp.mjs). La pose sentada se carga al inicio; la parada, a
+// demanda, la primera vez que se pide una transición a parado.
 const POSE_FILES = {
-  sit: { json: './fox-atlas.json', img: './renders/atlas/fox-atlas.png', bin: './fox-proxy-mesh.bin' },
-  stand: { json: './fox-atlas-stand.json', img: './renders/atlas/fox-atlas-stand.png', bin: './fox-proxy-mesh-stand.bin' },
+  sit: { json: './fox-atlas.json', img: './renders/atlas/fox-atlas.webp', bin: './fox-proxy-mesh.bin' },
+  stand: { json: './fox-atlas-stand.json', img: './renders/atlas/fox-atlas-stand.webp', bin: './fox-proxy-mesh-stand.bin' },
 };
 
 const f = (v) => Number(v).toFixed(4);
@@ -198,6 +208,7 @@ void main() {
 }`;
 }
 
+
 const BASE = (8 * Math.PI) / 180;
 const estado = {
   giro: 0,          // yaw: 0 = de frente (frame k=0)
@@ -208,6 +219,11 @@ const estado = {
   t: 0,             // tiempo de animación (s)
   pose: 'sit',      // pose activa: 'sit' | 'stand'
   transicion: null, // 0..1 durante la disolución entre poses (null si no hay)
+  seguimiento: false, // ¿hay puntero rastreado? (si no, rotación genérica de gestos)
+  zona: null,       // 'cerca' | 'medio' | 'lejos' (null sin seguimiento)
+  zonaCand: null,   // zona candidata del debounce
+  errorPose: null,  // pose que no se pudo cargar (queda sentado)
+  bytes: {},        // bytes descargados por pose
 };
 
 // Pose de marioneta: la escriben los gestos y se pasa como uniforms.
@@ -216,7 +232,7 @@ const pose = {
   cabeza: [0, 0, 0],   // yaw, pitch, roll
   cola: [0, 0],        // amplitud, fase
 };
-let puntero = null;   // { x, y, hasta }
+let puntero = null;   // { x, y, dentro } en CSS px de cliente
 let parpadeoEn = 1.6 + Math.random() * 3;   // cuenta atrás del parpadeo
 
 // Bostezo: abre ~0.3 s, sostiene, cierra.
@@ -226,25 +242,77 @@ let bostezoT = -1;
 // Transición de pose en curso: { desde, hacia, t (0..1) }.
 let trans = null;
 
+// Zonas de proximidad (T10). Distancias en lados del recuadro de la escena,
+// medidas del puntero al centro del zorro (el encuadre lo centra en x≈0.5 y
+// la silueta centra en y≈0.51).
+const ZONA = {
+  cercaEntra: 0.28,   // d <= 0.28 → cerca
+  cercaSale: 0.38,    // desde cerca, d > 0.38 → sale (histéresis 0.10)
+  lejosEntra: 0.85,   // d >= 0.85 → lejos
+  lejosSale: 0.75,    // desde lejos, d < 0.75 → sale (histéresis 0.10)
+  debounce: 0.18,     // s de animación que la candidata debe sostenerse
+  yawnPrimero: 1.2,   // s desde entrar en lejos hasta el primer bostezo
+  yawnCada: 7.0,      // s entre bostezos mientras está lejos
+  ant: 0.35,          // anticipación al pararse (bob sentado)
+  dis: 0.32,          // disolución sentado ↔ parado
+};
+const FOX_CENTRO = [0.5, 0.51];
+let zonaT = 0;          // tiempo acumulado de la zona candidata
+let yawnEn = -1;        // cuenta atrás del próximo bostezo en lejos (-1 = apagado)
+let auto = null;        // transición automática por zona: { hacia, fase, t }
+
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+const sinHover = matchMedia('(hover: none)');
+const FALLA_PARADO = new URLSearchParams(location.search).has('fallaParado'); // hook de verificación
 let gl, canvas, escena;
-let recursos = null;   // por pose: { prog, u, buffers, nidx, tex, meta }
+let recursos = null;   // por pose cargada: { prog, u, buffers, nidx, tex, meta }
+const cargando = {};   // promesas de carga en curso por pose
 let listo = false;
+let pausado = false;   // hook de verificación: congela el bucle rAF
 let raf = 0, tPrev = 0;
 
-async function cargar() {
-  const nombres = Object.keys(POSE_FILES);
-  const [metas, bins, imgs] = await Promise.all([
-    Promise.all(nombres.map((n) => fetch(POSE_FILES[n].json).then((r) => r.json()))),
-    Promise.all(nombres.map((n) => fetch(POSE_FILES[n].bin).then((r) => r.arrayBuffer()))),
-    Promise.all(nombres.map((n) => new Promise((ok, mal) => {
-      const im = new Image();
-      im.onload = () => ok(im);
-      im.onerror = () => mal(new Error('no carga el atlas ' + n));
-      im.src = POSE_FILES[n].img;
-    }))),
-  ]);
-  return { nombres, metas, bins, imgs };
+// ------------------------------------------------------------------- carga
+async function bajar(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
+  const buf = await r.arrayBuffer();
+  return { buf, bytes: buf.byteLength };
+}
+
+// Carga una pose (json + proxy + atlas). La sentada se pide al inicio; la
+// parada, a demanda. Si falla, se registra estado.errorPose y el zorro queda
+// sentado (sin romper el lab).
+function cargarPose(nombre) {
+  if (recursos && recursos[nombre]) return Promise.resolve(recursos[nombre]);
+  if (cargando[nombre]) return cargando[nombre];
+  if (nombre === 'stand' && FALLA_PARADO) {
+    estado.errorPose = 'stand';
+    return Promise.reject(new Error('parado no disponible'));
+  }
+  const def = POSE_FILES[nombre];
+  cargando[nombre] = (async () => {
+    try {
+      const [jr, br, ir] = await Promise.all([bajar(def.json), bajar(def.bin), bajar(def.img)]);
+      const meta = JSON.parse(new TextDecoder().decode(jr.buf));
+      const img = await createImageBitmap(new Blob([ir.buf], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const bytes = jr.bytes + br.bytes + ir.bytes;
+      if (gl) recursos[nombre] = crearPose(nombre, meta, br.buf, img);
+      estado.bytes[nombre] = bytes;
+      delete cargando[nombre];
+      return recursos[nombre];
+    } catch (e) {
+      estado.errorPose = nombre;
+      delete cargando[nombre];
+      throw e;
+    }
+  })();
+  return cargando[nombre];
+}
+
+// Pide la pose parada en segundo plano (sin await): si falla queda sentado.
+function pedirPose(nombre) {
+  if (recursos[nombre] || cargando[nombre] || estado.errorPose === nombre) return;
+  cargarPose(nombre).then(() => { if (listo) dibujar(); }).catch(() => {});
 }
 
 function shader(tipo, fuente) {
@@ -289,6 +357,7 @@ function crearPose(nombre, meta, bin, img) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  if (img.close) img.close();
 
   return {
     prog, u, tex, bufP, bufW, bufI, nidx: ni, meta,
@@ -298,20 +367,25 @@ function crearPose(nombre, meta, bin, img) {
   };
 }
 
-function iniciarGL({ nombres, metas, bins, imgs }) {
+async function iniciar() {
   canvas = document.getElementById('lienzo');
   escena = document.getElementById('escena');
   gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false });
   if (!gl) throw new Error('sin webgl');
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  recursos = {};
-  nombres.forEach((n, i) => { recursos[n] = crearPose(n, metas[i], bins[i], imgs[i]); });
   gl.disable(gl.CULL_FACE);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.clearColor(0, 0, 0, 0);
+  recursos = {};
+  await cargarPose('sit');
   listo = true;
+  entrada();
   medir();
+  new ResizeObserver(medir).observe(escena);
+  // Dispositivos sin hover (táctiles): sin puntero → lejos por defecto.
+  if (sinHover.matches) iniciarSeguimiento();
+  pedir();
 }
 
 // Lienzo cuadrado: múltiplo entero del ancho de frame (720 px, atlas 2×).
@@ -320,7 +394,7 @@ function medir() {
   const r = escena.getBoundingClientRect();
   if (!r.width) return;
   const dpr = window.devicePixelRatio || 1;
-  const FW = recursos[estado.pose].meta.frame.w;
+  const FW = recursos.sit.meta.frame.w;
   const lado = FW * Math.max(1, Math.round((r.width * dpr) / FW));
   if (canvas.width !== lado) {
     canvas.width = canvas.height = lado;
@@ -331,6 +405,7 @@ function medir() {
 
 function drawPose(nombre, disolver) {
   const P = recursos[nombre];
+  if (!P) return;
   gl.useProgram(P.prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, P.bufP);
   gl.enableVertexAttribArray(P.ap);
@@ -390,8 +465,9 @@ function paso(dt) {
   }
 }
 
-// Gestos de reposo (máquina de estados como la del collie). 'pararse' hace la
-// transición sentado → parado → sentado con sub-gestos mientras está parado.
+// Rotación genérica de gestos (máquina de estados como la del collie), sólo
+// mientras no hay puntero rastreado. 'pararse' hace sentado → parado → sentado
+// con sub-gestos mientras está parado.
 const GESTOS = [
   ['menea', 2.2], ['mira', 2.2], ['pararse', 9.6], ['ladea', 1.6], ['menea', 1.8],
   ['sacude', 0.9], ['parpadeo', 1.2], ['menea', 1.8], ['mira', 2.0], ['ladea', 1.5],
@@ -401,6 +477,175 @@ const PARARSE = { ant: 0.35, dis: 0.32, hold: 8.2, total: 9.6 };
 const SUB_GESTOS = [['mira', 1.4], ['ladea', 1.2], ['bosteza', 2.2], ['menea', 1.3], ['sacude', 0.8], ['pata', 1.3]];
 let gIdx = 0, gT = 0;
 let subIdx = -1;
+
+// Avance del ciclo genérico: devuelve { nombre, d, env } para los drivers.
+function animarCiclo(dt) {
+  gT += dt;
+  if (gT > GESTOS[gIdx][1]) {
+    const prev = GESTOS[gIdx][0];
+    if (prev === 'pararse') { estado.pose = 'sit'; trans = null; estado.transicion = null; }
+    gIdx = (gIdx + 1) % GESTOS.length;
+    gT = 0;
+    subIdx = -1;
+    if (GESTOS[gIdx][0] === 'parpadeo') parpadeoEn = 0.08;
+    if (GESTOS[gIdx][0] === 'bosteza') bostezar();
+  }
+  let nombre = GESTOS[gIdx][0];
+  let d = gT / GESTOS[gIdx][1];
+  let env = Math.min(1, Math.max(0, Math.min(d / 0.3, (1 - d) / 0.25)));
+
+  if (GESTOS[gIdx][0] === 'pararse') {
+    // La pose parada se carga a demanda: hasta que esté, se queda sentado.
+    if (!recursos.stand) {
+      if (estado.errorPose === 'stand') { gT = GESTOS[gIdx][1] + 0.01; }
+      else { pedirPose('stand'); gT = 0; }
+      return { nombre: 'nada', d: 0, env: 0 };
+    }
+    const t = gT;
+    const a1 = PARARSE.ant, d1 = PARARSE.ant + PARARSE.dis;
+    const h1 = d1 + PARARSE.hold, d2 = h1 + PARARSE.dis;
+    if (t < a1) {
+      // anticipación: pequeño bob del cuerpo/cabeza sentado
+      pose.anticipa = Math.sin(Math.PI * (t / a1));
+      return { nombre: 'nada', d: 0, env: 0 };
+    } else if (t < d1) {
+      estado.pose = 'sit';
+      trans = { desde: 'sit', hacia: 'stand', t: (t - a1) / PARARSE.dis };
+      estado.transicion = trans.t;
+      return { nombre: 'nada', d: 0, env: 0 };
+    } else if (t < h1) {
+      if (trans) { estado.pose = trans.hacia; trans = null; }
+      estado.pose = 'stand'; estado.transicion = null;
+      // sub-gestos mientras está parado
+      const ts = t - d1;
+      let acc = 0, si = 0, sd = 0;
+      for (let i = 0; i < SUB_GESTOS.length; i++) {
+        if (ts < acc + SUB_GESTOS[i][1]) { si = i; sd = (ts - acc) / SUB_GESTOS[i][1]; break; }
+        acc += SUB_GESTOS[i][1];
+        si = i;
+      }
+      if (si !== subIdx) {
+        subIdx = si;
+        if (SUB_GESTOS[si][0] === 'bosteza') bostezar();
+      }
+      nombre = SUB_GESTOS[si][0];
+      d = sd;
+      env = Math.min(1, Math.max(0, Math.min(d / 0.3, (1 - d) / 0.25)));
+      return { nombre, d, env };
+    } else if (t < d2) {
+      estado.pose = 'stand';
+      trans = { desde: 'stand', hacia: 'sit', t: (t - h1) / PARARSE.dis };
+      estado.transicion = trans.t;
+      return { nombre: 'nada', d: 0, env: 0 };
+    } else {
+      if (trans) { estado.pose = trans.hacia; trans = null; }
+      estado.pose = 'sit'; estado.transicion = null;
+      return { nombre: 'nada', d: 0, env: 0 };
+    }
+  }
+  if (trans) { estado.pose = trans.hacia; trans = null; estado.transicion = null; }
+  return { nombre, d, env };
+}
+
+// Distancia del puntero al centro del zorro en lados del recuadro (Infinity si
+// el puntero no está dentro de la ventana).
+function distanciaPuntero() {
+  if (!puntero || !puntero.dentro) return Infinity;
+  const r = escena.getBoundingClientRect();
+  if (!r.width) return Infinity;
+  const cx = r.left + r.width * FOX_CENTRO[0], cy = r.top + r.height * FOX_CENTRO[1];
+  return Math.hypot(puntero.x - cx, puntero.y - cy) / r.width;
+}
+
+// Zona candidata con histéresis (margen 0.10 entre entrar y salir).
+function candidatoZona(z, d) {
+  if (d === Infinity) return 'lejos';
+  if (z === 'cerca') {
+    if (d <= ZONA.cercaSale) return 'cerca';
+    return d >= ZONA.lejosEntra ? 'lejos' : 'medio';
+  }
+  if (z === 'lejos') {
+    if (d >= ZONA.lejosSale) return 'lejos';
+    return d <= ZONA.cercaEntra ? 'cerca' : 'medio';
+  }
+  if (d <= ZONA.cercaEntra) return 'cerca';
+  if (d >= ZONA.lejosEntra) return 'lejos';
+  return 'medio';
+}
+
+// Comportamiento por proximidad (T10): zona con debounce + pose objetivo +
+// bostezo periódico en lejos. Arrastrando se congela todo (se resuelve al soltar).
+function animarZonas(dt) {
+  const d = distanciaPuntero();
+  const cand = candidatoZona(estado.zona, d);
+  if (cand === estado.zona) { estado.zonaCand = cand; zonaT = 0; }
+  else if (cand !== estado.zonaCand) { estado.zonaCand = cand; zonaT = 0; }
+  else if (!estado.arrastrando) zonaT += dt;
+  if (estado.zonaCand !== estado.zona && zonaT >= ZONA.debounce && !estado.arrastrando) {
+    const prev = estado.zona;
+    estado.zona = estado.zonaCand;
+    zonaT = 0;
+    if (estado.zona === 'lejos' && prev !== 'lejos') yawnEn = ZONA.yawnPrimero;
+    else if (estado.zona !== 'lejos') yawnEn = -1;
+  }
+
+  // Lejos: bosteza al rato de llegar y cada ~7 s mientras sigue lejos.
+  if (estado.zona === 'lejos' && !estado.arrastrando) {
+    if (yawnEn < 0) yawnEn = ZONA.yawnPrimero;
+    yawnEn -= dt;
+    if (yawnEn <= 0) { bostezar(); yawnEn = ZONA.yawnCada; }
+  }
+
+  // Pose objetivo: cerca → parado; medio/lejos → sentado.
+  const objetivo = estado.zona === 'cerca' ? 'stand' : 'sit';
+  if (!auto && estado.pose !== objetivo && !estado.arrastrando) {
+    if (objetivo === 'stand') {
+      if (recursos.stand) auto = { hacia: 'stand', fase: 'ant', t: 0 };
+      else pedirPose('stand'); // si falla, estado.errorPose y queda sentado
+    } else {
+      auto = { hacia: 'sit', fase: 'dis', t: 0 };
+    }
+  }
+  // Anticipación cancelable antes de tocar la disolución.
+  if (auto && auto.fase === 'ant' && objetivo !== 'stand') auto = null;
+
+  if (auto && !estado.arrastrando) {
+    auto.t += dt;
+    if (auto.hacia === 'stand') {
+      if (auto.fase === 'ant') {
+        pose.anticipa = Math.sin(Math.PI * Math.min(1, auto.t / ZONA.ant));
+        if (auto.t >= ZONA.ant) { auto.fase = 'dis'; auto.t = 0; }
+      } else {
+        const p = Math.min(1, auto.t / ZONA.dis);
+        trans = { desde: 'sit', hacia: 'stand', t: p };
+        estado.transicion = p;
+        if (p >= 1) { estado.pose = 'stand'; trans = null; estado.transicion = null; auto = null; }
+      }
+    } else {
+      const p = Math.min(1, auto.t / ZONA.dis);
+      trans = { desde: 'stand', hacia: 'sit', t: p };
+      estado.transicion = p;
+      if (p >= 1) { estado.pose = 'sit'; trans = null; estado.transicion = null; auto = null; }
+    }
+  }
+}
+
+// Pasa a modo proximidad (primer puntero visto, o dispositivo sin hover).
+function iniciarSeguimiento() {
+  if (estado.seguimiento) return;
+  estado.seguimiento = true;
+  estado.zona = 'lejos';
+  estado.zonaCand = 'lejos';
+  zonaT = 0;
+  yawnEn = ZONA.yawnPrimero;
+  // resuelve lo que haya dejado el ciclo genérico
+  gIdx = 0; gT = 0; subIdx = -1;
+  if (trans) { estado.pose = trans.hacia; trans = null; estado.transicion = null; }
+  auto = null;
+}
+
+let orejaEn = 2.5 + Math.random() * 2.5;   // flick de oreja en modo proximidad
+let orejaFlick = -1;
 
 function animar(dt) {
   pose.respira = Math.sin(estado.t * 1.7);
@@ -419,74 +664,13 @@ function animar(dt) {
     pose.bosteza = 0;
   }
 
-  // Avance del ciclo de gestos.
-  gT += dt;
-  if (gT > GESTOS[gIdx][1]) {
-    const prev = GESTOS[gIdx][0];
-    if (prev === 'pararse') { estado.pose = 'sit'; trans = null; estado.transicion = null; }
-    gIdx = (gIdx + 1) % GESTOS.length;
-    gT = 0;
-    subIdx = -1;
-    if (GESTOS[gIdx][0] === 'parpadeo') parpadeoEn = 0.08;
-    if (GESTOS[gIdx][0] === 'bosteza') bostezar();
-  }
-  const punteroActivo = !!(puntero && performance.now() < puntero.hasta);
-  const ocupado = punteroActivo || estado.arrastrando;
-  let nombre = ocupado ? 'menea' : GESTOS[gIdx][0];
-  let d = gT / (ocupado ? 1 : GESTOS[gIdx][1]);
-  let env = ocupado ? 1 : Math.min(1, Math.max(0, Math.min(d / 0.3, (1 - d) / 0.25)));
-
-  // Fases de 'pararse' (si el puntero lo interrumpe, se resuelve la pose).
-  if (GESTOS[gIdx][0] === 'pararse') {
-    if (ocupado) {
-      if (trans) { estado.pose = trans.hacia; trans = null; }
-      estado.transicion = null;
-      nombre = 'menea'; d = 0; env = 1;
-    } else {
-      const t = gT;
-      const a1 = PARARSE.ant, d1 = PARARSE.ant + PARARSE.dis;
-      const h1 = d1 + PARARSE.hold, d2 = h1 + PARARSE.dis;
-      if (t < a1) {
-        // anticipación: pequeño bob del cuerpo/cabeza sentado
-        pose.anticipa = Math.sin(Math.PI * (t / a1));
-        nombre = 'nada'; env = 0; d = 0;
-      } else if (t < d1) {
-        if (estado.pose !== 'sit') { estado.pose = 'sit'; }
-        trans = { desde: 'sit', hacia: 'stand', t: (t - a1) / PARARSE.dis };
-        estado.transicion = trans.t;
-        nombre = 'nada'; env = 0; d = 0;
-      } else if (t < h1) {
-        if (trans) { estado.pose = trans.hacia; trans = null; }
-        estado.pose = 'stand'; estado.transicion = null;
-        // sub-gestos mientras está parado
-        const ts = t - d1;
-        let acc = 0, si = 0, sd = 0;
-        for (let i = 0; i < SUB_GESTOS.length; i++) {
-          if (ts < acc + SUB_GESTOS[i][1]) { si = i; sd = (ts - acc) / SUB_GESTOS[i][1]; break; }
-          acc += SUB_GESTOS[i][1];
-          si = i;
-        }
-        if (si !== subIdx) {
-          subIdx = si;
-          if (SUB_GESTOS[si][0] === 'bosteza') bostezar();
-        }
-        nombre = SUB_GESTOS[si][0];
-        d = sd;
-        env = Math.min(1, Math.max(0, Math.min(d / 0.3, (1 - d) / 0.25)));
-      } else if (t < d2) {
-        if (estado.pose !== 'stand') { estado.pose = 'stand'; trans = null; }
-        trans = { desde: 'stand', hacia: 'sit', t: (t - h1) / PARARSE.dis };
-        estado.transicion = trans.t;
-        nombre = 'nada'; env = 0; d = 0;
-      } else {
-        if (trans) { estado.pose = trans.hacia; trans = null; }
-        estado.pose = 'sit'; estado.transicion = null;
-        nombre = 'nada'; env = 0; d = 0;
-      }
-    }
-  } else if (trans) {
-    // cualquier otro gesto resuelve una transición pendiente
-    estado.pose = trans.hacia; trans = null; estado.transicion = null;
+  let nombre, d, env, mirar = false;
+  if (estado.seguimiento) {
+    animarZonas(dt);
+    nombre = 'nada'; d = 0; env = 0;
+    mirar = estado.zona === 'cerca' || estado.zona === 'medio';
+  } else {
+    ({ nombre, d, env } = animarCiclo(dt));
   }
 
   // Parpadeo automático (y entrecerrado durante el bostezo).
@@ -499,11 +683,9 @@ function animar(dt) {
   let yaw = Math.sin(estado.t * 0.9) * 0.06;
   let pitch = Math.sin(estado.t * 1.7) * 0.025;
   let roll = 0;
-  if (!ocupado) {
-    if (nombre === 'mira') yaw = Math.sin(d * Math.PI * 2) * 0.62;
-    if (nombre === 'ladea') roll = (gIdx % 2 ? 0.3 : -0.3) * env;
-  }
-  if (punteroActivo) {
+  if (nombre === 'mira') yaw = Math.sin(d * Math.PI * 2) * 0.62;
+  if (nombre === 'ladea') roll = (gIdx % 2 ? 0.3 : -0.3) * env;
+  if (mirar && puntero && puntero.dentro) {
     const g = escena.getBoundingClientRect();
     const dx = puntero.x - (g.left + g.width / 2);
     const dy = puntero.y - (g.top + g.height * 0.36);
@@ -520,12 +702,25 @@ function animar(dt) {
   // Pata, sacudida y orejas.
   pose.pata = acerca(pose.pata, nombre === 'pata' ? env * (0.86 + 0.14 * Math.sin(estado.t * 9)) : 0, dt, 10);
   pose.sacude = nombre === 'sacude' ? Math.sin(gT * 34) * 0.17 * env : acerca(pose.sacude, 0, dt, 14);
-  const oreja = nombre === 'mira' ? 0.12 * Math.sin(gT * 18) * env
+  let oreja = nombre === 'mira' ? 0.12 * Math.sin(gT * 18) * env
     : nombre === 'sacude' ? 0.22 * Math.sin(gT * 34) * env : 0;
+  if (estado.seguimiento) {
+    // flick de oreja ocasional como reposo liviano
+    if (orejaFlick >= 0) {
+      orejaFlick += dt;
+      oreja = 0.14 * Math.sin(Math.PI * Math.min(1, orejaFlick / 0.22));
+      if (orejaFlick >= 0.22) { orejaFlick = -1; orejaEn = 3 + Math.random() * 2.5; }
+    } else {
+      orejaEn -= dt;
+      if (orejaEn <= 0) orejaFlick = 0;
+    }
+  }
   pose.oreja = acerca(pose.oreja, oreja, dt, 14);
 
-  // Cola: más vaivén cuanto más activo el gesto.
-  const p = ocupado ? 1 : nombre === 'menea' ? 0.75 : (nombre === 'nada' || nombre === 'mira') ? 0.3 : 0.12;
+  // Cola: más vaivén cuanto más activo el gesto o más cerca el puntero.
+  const p = estado.seguimiento
+    ? (estado.zona === 'cerca' ? 0.7 : estado.zona === 'medio' ? 0.5 : 0.28)
+    : nombre === 'menea' ? 0.75 : (nombre === 'nada' || nombre === 'mira') ? 0.3 : 0.12;
   pose.cola[0] = acerca(pose.cola[0], 0.26 * p, dt, 5);
   pose.cola[1] += dt * (6 + 13 * p);
 }
@@ -549,24 +744,37 @@ function cuadro(t) {
 }
 
 function pedir() {
-  if (!raf && listo && !quieto.matches) raf = requestAnimationFrame(cuadro);
+  if (!raf && listo && !quieto.matches && !pausado) raf = requestAnimationFrame(cuadro);
 }
 
 // ------------------------------------------------------------------- entrada
 function entrada() {
   let y0 = 0, tA = 0, xA = 0, yA = 0, iA = BASE;
+  // Presión en curso: con mouse el arrastre arranca al presionar; con touch/pen
+  // recién al moverse >= 6 px (un toque quieto no gira y deja actuar a la zona).
+  let presion = null;
   escena.addEventListener('pointerdown', (e) => {
     if (e.button) return;
-    estado.arrastrando = true;
+    const tactil = !!e.pointerType && e.pointerType !== 'mouse';
+    presion = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    estado.arrastrando = !tactil;
     estado.vel = 0;
     estado.movido = 0;
     xA = e.clientX; yA = e.clientY; y0 = e.clientY; tA = e.timeStamp; iA = estado.inclina;
-    escena.setPointerCapture(e.pointerId);
-    escena.classList.add('agarrado');
+    try { escena.setPointerCapture(e.pointerId); } catch { /* puntero sintético */ }
+    if (estado.arrastrando) escena.classList.add('agarrado');
     quieto.matches ? dibujar() : pedir();
   });
   escena.addEventListener('pointermove', (e) => {
-    if (!estado.arrastrando) return;
+    if (!presion) return;
+    if (!estado.arrastrando) {
+      if (Math.hypot(e.clientX - presion.x, e.clientY - presion.y) < 6) return;
+      estado.arrastrando = true;
+      estado.movido = 6;
+      xA = e.clientX; yA = e.clientY; y0 = e.clientY; tA = e.timeStamp; iA = estado.inclina;
+      escena.classList.add('agarrado');
+      return;
+    }
     const r = escena.getBoundingClientRect();
     const dx = e.clientX - xA, dy = e.clientY - yA;
     const dt = Math.max(1, e.timeStamp - tA) / 1000;
@@ -579,9 +787,11 @@ function entrada() {
     if (quieto.matches) dibujar();
   });
   const soltar = (e, cancelado) => {
-    if (!estado.arrastrando) return;
+    if (!presion) return;
+    presion = null;
+    const fueArrastre = estado.arrastrando;
     estado.arrastrando = false;
-    if (e.timeStamp - tA > 90) estado.vel = 0;
+    if (fueArrastre && e.timeStamp - tA > 90) estado.vel = 0;
     escena.classList.remove('agarrado');
     if (estado.movido < 6 && !cancelado) gestoDeClick();
     quieto.matches ? dibujar() : pedir();
@@ -589,22 +799,45 @@ function entrada() {
   escena.addEventListener('pointerup', (e) => soltar(e, false));
   escena.addEventListener('pointercancel', (e) => soltar(e, true));
   escena.addEventListener('keydown', (e) => {
-    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const k = e.key;
+    const d = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0;
     if (d) {
       e.preventDefault();
       if (quieto.matches) { estado.giro += d * 0.35; dibujar(); }
       else { estado.vel = d * 7; pedir(); }
       return;
     }
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (k === 'Enter' || k === ' ') {
       e.preventDefault();
       gestoDeClick();
     }
   });
   quieto.addEventListener('change', () => (quieto.matches ? dibujar() : pedir()));
+
+  // Seguimiento del puntero para las zonas de proximidad (T10). Mouse/pen
+  // siguen con hover; touch sólo mientras toca (al soltar → lejos).
+  const seguir = (e) => {
+    puntero = { x: e.clientX, y: e.clientY, dentro: true };
+    iniciarSeguimiento();
+  };
+  const salir = () => {
+    if (puntero) puntero.dentro = false;
+    else iniciarSeguimiento(); // sin posición previa: lejos igual
+  };
   window.addEventListener('pointermove', (e) => {
-    puntero = { x: e.clientX, y: e.clientY, hasta: performance.now() + 4000 };
+    if (e.pointerType === 'touch' && !estado.arrastrando) return;
+    seguir(e);
   }, { passive: true });
+  window.addEventListener('pointerdown', (e) => seguir(e), { passive: true });
+  window.addEventListener('pointerup', (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse') salir();
+  }, { passive: true });
+  window.addEventListener('pointercancel', (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse') salir();
+  }, { passive: true });
+  document.addEventListener('pointerleave', salir);
+  document.addEventListener('mouseleave', salir);
+  window.addEventListener('blur', salir);
 
   // Fondo claro (Papel) / oscuro (Noche).
   const boton = document.getElementById('tema');
@@ -644,6 +877,14 @@ window.zorro = {
   pose,
   get listo() { return listo; },
   get poses() { return recursos ? Object.keys(recursos) : []; },
+  get bytes() { return { ...estado.bytes }; },
+  cargarPose(nombre) { return cargarPose(nombre); },
+  // Congela/reanuda el bucle rAF (verificación determinista de zonas).
+  pausar(flag) {
+    pausado = !!flag;
+    if (pausado) { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+    else { tPrev = 0; pedir(); }
+  },
   fijar(patch) { Object.assign(estado, patch); dibujar(); },
   fijarPose(patch) {
     for (const [k, v] of Object.entries(patch)) {
@@ -651,16 +892,18 @@ window.zorro = {
     }
     dibujar();
   },
-  // Cambia la pose activa al instante (sin animación).
+  // Cambia la pose activa al instante (sin animación). Requiere la pose cargada.
   setPose(nombre) {
-    if (!recursos[nombre]) throw new Error('pose desconocida: ' + nombre);
-    estado.pose = nombre; trans = null; estado.transicion = null;
+    if (!recursos[nombre]) throw new Error('pose no cargada: ' + nombre + ' (await window.zorro.cargarPose)');
+    estado.pose = nombre; trans = null; estado.transicion = null; auto = null;
     dibujar();
   },
   // Fuerza una disolución entre dos poses en el progreso t (0..1).
   setTrans(desde, hacia, t) {
+    if (!recursos[desde] || !recursos[hacia]) throw new Error('pose no cargada para la disolución');
     trans = { desde, hacia, t };
     estado.transicion = t;
+    auto = null;
     dibujar();
   },
   resumen() { return resumen(); },
@@ -668,14 +911,7 @@ window.zorro = {
   paso(dt) { paso(dt); dibujar(); },
 };
 
-cargar()
-  .then((assets) => {
-    iniciarGL(assets);
-    entrada();
-    new ResizeObserver(medir).observe(escena);
-    pedir();
-  })
-  .catch((e) => {
-    console.error('zorro-lab:', e);
-    document.getElementById('ayuda').textContent = 'No se pudo iniciar el lab: ' + e.message;
-  });
+iniciar().catch((e) => {
+  console.error('zorro-lab:', e);
+  document.getElementById('ayuda').textContent = 'No se pudo iniciar el lab: ' + e.message;
+});

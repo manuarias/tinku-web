@@ -10,11 +10,14 @@
 // Uso: node design/zorro-colorado/3d-lab/verify-coverage.mjs
 // Sale con código 1 si alguna comprobación falla.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { POSES, makePose, FRAME_W, FRAME_H, COLS, ROWS, YAW_COUNT, YAW_STEP_DEG } from './bake-atlas.mjs';
+import { WEBP_POSES, PRESUPUESTO_BYTES } from './encode-webp.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Pose: sentado (por defecto) o parado (--stand).
@@ -213,6 +216,56 @@ function headBandRows(meta) {
   return [r0, r1];
 }
 
+// ------------------------------------------- WebP de runtime (T11) vs máster PNG
+// Decodifica el .webp con dwebp (libwebp, herramienta de desarrollo) a PAM RGBA
+// crudo y lo compara contra el máster PNG: el alfa debe ser idéntico (la
+// silueta no cambia) y la pérdida de color quedar acotada.
+function decodeWebpPAM(file) {
+  const dir = mkdtempSync(join(tmpdir(), 'zorro-webp-'));
+  try {
+    const out = join(dir, 'a.pam');
+    execFileSync('dwebp', ['-quiet', file, '-pam', '-o', out]);
+    const pam = readFileSync(out);
+    let i = 0, w = 0, h = 0, depth = 0;
+    for (;;) {
+      const nl = pam.indexOf(0x0a, i);
+      const line = pam.toString('ascii', i, nl);
+      if (line.startsWith('WIDTH')) w = +line.split(' ')[1];
+      else if (line.startsWith('HEIGHT')) h = +line.split(' ')[1];
+      else if (line.startsWith('DEPTH')) depth = +line.split(' ')[1];
+      i = nl + 1;
+      if (line === 'ENDHDR') break;
+    }
+    return { w, h, ch: depth, data: pam.subarray(i, i + w * h * depth) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function compararWebp(png, webpFile) {
+  const webp = decodeWebpPAM(webpFile);
+  if (webp.w !== png.w || webp.h !== png.h) throw new Error('webp con otras dimensiones');
+  let opacos = 0, alfaMal = 0, suma = 0, maxd = 0, dentro6 = 0, se = 0;
+  for (let i = 0; i < png.data.length; i += 4) {
+    const aa = png.data[i + 3], ba = webp.data[i + 3];
+    if ((aa > 127) !== (ba > 127)) alfaMal++;
+    if (aa < 128) continue;
+    opacos++;
+    const d = Math.abs(png.data[i] - webp.data[i]) + Math.abs(png.data[i + 1] - webp.data[i + 1]) + Math.abs(png.data[i + 2] - webp.data[i + 2]);
+    suma += d;
+    if (d > maxd) maxd = d;
+    if (d <= 6) dentro6++;
+    se += (png.data[i] - webp.data[i]) ** 2 + (png.data[i + 1] - webp.data[i + 1]) ** 2 + (png.data[i + 2] - webp.data[i + 2]) ** 2;
+  }
+  const mse = se / Math.max(1, opacos * 3);
+  return {
+    bytes: statSync(webpFile).size, opacos, alfaMal, maxd,
+    difMedia: suma / Math.max(1, opacos),
+    psnr: 10 * Math.log10((255 * 255) / Math.max(1e-9, mse)),
+    pctDentro6: (100 * dentro6) / Math.max(1, opacos),
+  };
+}
+
 function main() {
   const t0 = Date.now();
   const atlasPath = join(HERE, POSE_DEF.atlasFile);
@@ -234,6 +287,24 @@ function main() {
     `pose=${pmeta.pose} ${proxy.nv} vértices, ${proxy.nidx} índices (${proxy.nidx / 3} triángulos), ${proxy.nch} canales de peso, qScale=${pmeta.qScale}`);
   assert('proxy dentro del rango p normalizado', pmeta.boundsP.min.every((v) => v >= -1) && pmeta.boundsP.max.every((v) => v <= 1),
     `p x ${pmeta.boundsP.min[0]}..${pmeta.boundsP.max[0]} y ${pmeta.boundsP.min[1]}..${pmeta.boundsP.max[1]} z ${pmeta.boundsP.min[2]}..${pmeta.boundsP.max[2]}`);
+
+  // --- T11: el atlas WebP de runtime coincide con el máster PNG y entra en presupuesto
+  const webpName = WEBP_POSES[POSE_NAME].webp;
+  const webpPath = join(HERE, 'renders', 'atlas', webpName);
+  if (!existsSync(webpPath)) {
+    assert('atlas WebP de runtime presente', false, `falta renders/atlas/${webpName} (correr encode-webp.mjs)`);
+  } else {
+    const wq = compararWebp(atlas, webpPath);
+    const bytesPng = statSync(atlasPath).size;
+    assert('atlas WebP más liviano que el máster PNG', wq.bytes < bytesPng,
+      `${webpName}: ${wq.bytes} B vs PNG ${bytesPng} B (−${(100 - (100 * wq.bytes) / bytesPng).toFixed(1)}%)`);
+    assert('WebP: alfa (silueta) idéntico al máster', wq.alfaMal === 0, `${wq.alfaMal} píxeles con silueta distinta sobre ${wq.opacos} opacos`);
+    assert('WebP: calidad de color acotada', wq.psnr >= 35 && wq.pctDentro6 >= 70 && wq.maxd <= 200,
+      `PSNR ${wq.psnr.toFixed(2)} dB · dif media ${wq.difMedia.toFixed(2)}/765 · ${wq.pctDentro6.toFixed(1)}% de píxeles dentro de 6 · máx ${wq.maxd}`);
+    const sumaWebp = Object.values(WEBP_POSES).reduce((acc, d) => acc + (existsSync(join(HERE, 'renders', 'atlas', d.webp)) ? statSync(join(HERE, 'renders', 'atlas', d.webp)).size : 0), 0);
+    assert('atlases WebP de las dos poses dentro del presupuesto', sumaWebp <= PRESUPUESTO_BYTES,
+      `${sumaWebp} B (${(sumaWebp / 1024).toFixed(1)} KB) ≤ ${PRESUPUESTO_BYTES} B`);
+  }
 
   // --- cobertura proxy vs silueta real en los 40 yaw
   const masks = [], covers = [];

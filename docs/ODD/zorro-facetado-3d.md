@@ -12,19 +12,19 @@ Retomar el zorro colorado como acento del sitio con un enfoque 3D facetado estil
 - S6: "sigo con tema de la cola. Comienza super fina y de golpe tiene como un pompon. debería ser mas organico ese crecimiento, para que parezca mas una cola de zorro" — la cola engrosa progresivamente desde la base y se funde con la punta blanca.
 - S7: "el lado del cuerpo pegado a la cola se mueve con la cola, queda raro." — la deformación de la cola no debe arrastrar la cadera/cuerpo.
 - S8: "la calidad en general del dibujo es mala, muy pixelada." — subir la resolución del atlas y muestrear suave (sin pixelado).
-- S9: "en lugar de salcar, me gustaría que se pare en 4 patas, pero no se si esto es muy complejo. o que botece." — reemplazar el salto por bostezo; pararse en 4 patas queda como evaluación aparte.
+- S9: "en lugar de salcar, me gustaría que se pare en 4 patas, pero no se si esto es muy complejo. o que botece." — reemplazar el salto por bostezo y pararse en 4 patas.
 
 ## Tasks
 
 - T1 — Lab del collie local (S2): hecho. Reproducción fiel en `.lab/collie/` (excluido de git; arte de terceros, no publicable). route: writer. commit: none.
-- T2 — Malla facetada del zorro + compuerta (S1, S3, S4): hecho. `design/zorro-colorado/3d-lab/`: malla 3D sentada, rasterizador Node puro con crease pass, 4 vistas + sheet; pulido aplicado. route: writer. commit: b2dfde2, 020c656.
+- T2 — Malla facetada del zorro + compuerta (S1, S3, S4): hecho. commit: b2dfde2, 020c656.
 - T3 — Decisión tras la compuerta (S3, S5): hecho. Pulir la malla y después hornear. route: parent. commit: none.
 - T4 — Atlas 40 vistas + malla proxy (S2, S3, S5): hecho. commit: 9f370cf, da43c5d.
-- T5 — Lab WebGL tipo collie (S2, S3): hecho. `fox-lab.html` + `fox-engine.js` + arnés `verify-lab.mjs`. commit: c41082a.
-- T6 — Evaluación en navegador (S3): en curso. Feedback del usuario: cola arrastra el cuerpo (S7), pixelado (S8), reemplazar salto por bostezo y evaluar pararse en 4 patas (S9). route: parent. commit: none.
-- T7 — Cola orgánica + rebake (S6): hecho. Cola continua de 10 anillos (r 0.026→0.120) + punta teardrop blanca; rebake de vistas, atlas, proxy; cobertura ≥99.32%; s1–s4 OK. commit: ba48bb9.
-- T8 — Calidad + cola aislada + bostezo (S7, S8, S9): pendiente. (a) aislar la deformación de la cola (peso por vértice de la cola, sin mover cadera/cuerpo); (b) atlas 2× (720×610 por frame, 8×5) con muestreo LINEAR y sin pixelado; (c) bostezo: mandíbula inferior articulada + interior de boca pintado en fragment shader, reemplaza el salto en clic/Enter y en los gestos idle. route: writer. commit: pending.
-- T9 — Pararse en 4 patas (S9): pendiente de decisión. Requiere malla de zorro parado + segundo atlas (40 vistas) + transición de pose en el engine; evaluar costo/beneficio. route: parent. commit: pending.
+- T5 — Lab WebGL tipo collie (S2, S3): hecho. commit: c41082a.
+- T6 — Evaluación en navegador e integración al sitio (S3): pendiente. Decidir integración al sitio, optimización de peso (WebP/paleta) y a11y. route: parent. commit: pending.
+- T7 — Cola orgánica + rebake (S6): hecho. commit: ba48bb9.
+- T8 — Calidad + cola aislada + bostezo (S7, S8, S9): hecho. Pesos por vértice (8 canales), atlas 2× (720×610, 5760×3050, 1.61 MB) LINEAR sin pixelado, bostezo con mandíbula articulada + boca pintada, reemplaza el salto. commit: f8fae73.
+- T9 — Pose de pie en 4 patas (S9): hecho. Gate `89d8f98` (malla parada 326 v / 541 t), pulido `987cc25` (364 v / 607 t: cola tupida, torso 10×7, cuello con nuca, peto V), rig `2c946cb`: atlas de pie 40 vistas 2× (5760×3050, 1.76 MB, escala 430, offset [0, 0.618558, −0.1495]), proxy de pie 3266 v / 6524 t (recall ≥99.71%, IoU ≥81.9%), rig por pose en JSON, motor de dos poses con disolución dithered y gesto `pararse` (bob → dissolve → ~8.2 s de pie con sub-gestos → vuelve a sentarse); verify-lab s5 (36 checks) y s1–s4 OK. route: writer. commit: 89d8f98, 987cc25, 2c946cb.
 
 ## Log
 
@@ -35,7 +35,9 @@ Retomar el zorro colorado como acento del sitio con un enfoque 3D facetado estil
 - L5 (usuario, decisión tras la compuerta): "Pulir la malla y después hornear".
 - L6 (evidencia): compuerta commiteada en b2dfde2; pulido en 020c656.
 - L7 (usuario, feedback de la cola): "te dejo un comment, si no lo hiciste, la cola sale del costdo, esta medio rarito eso." — rabo naranja que sale del lomo y rodea la cadera (`9f370cf`).
-- L8 (usuario, feedback de la cola): "sigo con tema de la cola. Comienza super fina y de golpe tiene como un pompon. debería ser mas organico ese crecimiento, para que parezca mas una cola de zorro" — abre T7 (S6).
-- L9 (evidencia): T5 commiteado en c41082a; T4 en 9f370cf y da43c5d; T7 commiteado en ba48bb9 (cola continua + rebake + re-verify s1–s4 OK).
-- L10 (usuario, feedback del lab): "ok mucho mejor. el lado del cuerpo pegado a la cola se mueve con la cola, queda raro. la calidad en general del dibujo es mala, muy pixelada. en lugar de salcar, me gustaría que se pare en 4 patas, pero no se si esto es muy complejo. o que botece." — abre T8 (S7, S8, S9) y deja T9 (pararse en 4 patas) para evaluar.
-- L11 (evidencia): doc actualizado; T8 en curso.
+- L8 (usuario, feedback de la cola): "sigo con tema de la cola. Comienza super fina y de golpe tiene como un pompon. debería ser mas organico ese crecimiento, para que parezca mas una cola de zorro" — T7 (S6).
+- L9 (evidencia): T5 commiteado en c41082a; T4 en 9f370cf y da43c5d; T7 commiteado en ba48bb9.
+- L10 (usuario, feedback del lab): "ok mucho mejor. el lado del cuerpo pegado a la cola se mueve con la cola, queda raro. la calidad en general del dibujo es mala, muy pixelada. en lugar de salcar, me gustaría que se pare en 4 patas, pero no se si esto es muy complejo. o que botece." — T8 (S7, S8, S9) y T9.
+- L11 (evidencia): T8 commiteado en f8fae73; gate de pie en 89d8f98; pulido de pie en 987cc25.
+- L12 (usuario, decisión tras el gate de pie): "Pulir malla de pie y hornear rig" — pulir la malla parada y después hornear el 2º atlas + transición.
+- L13 (evidencia): T9b commiteado en 2c946cb — rig de pie completo, motor de dos poses, gesto `pararse`, verify-lab s5 OK (36 checks), cobertura parada OK.

@@ -119,10 +119,12 @@
   .demo nav.links a{text-decoration:none;color:var(--muted)}
   .demo nav.links a:hover{color:var(--ink);text-decoration:underline}
   .demo .toggles{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
-  .demo .pill{all:unset;cursor:pointer;font-family:var(--sans);font-size:10px;letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--rule);padding:4px 9px;border-radius:999px;color:var(--muted)}
+  .demo .pill{all:unset;box-sizing:border-box;cursor:pointer;font-family:var(--sans);font-size:10px;letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--rule);padding:4px 9px;border-radius:999px;color:var(--muted)}
   .demo .pill:hover{color:var(--ink);border-color:var(--muted)}
   .demo .pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .demo .hero{padding:26px 0 24px;border-bottom:1px solid var(--rule)}
+  .demo .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:end}
+  .demo .fox-guardian{width:96px;aspect-ratio:1;border-radius:22px;border:1px solid var(--rule);background:var(--surface);display:flex;align-items:center;justify-content:center;font-family:var(--sans);font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
   .demo .role{font-family:var(--sans);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
   .demo h3.big{font-size:46px;line-height:.94;letter-spacing:-.03em;font-weight:400;margin:0 0 12px;font-family:var(--serif)}
   .demo .lead{font-size:17px;line-height:1.42;max-width:340px;margin:0 0 12px}
@@ -137,8 +139,18 @@
   .demo .proj h4{font-family:var(--serif);font-size:19px;font-weight:400;letter-spacing:-.01em;margin:0;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
   .demo .proj .tag{font-family:var(--sans);font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);border:1px solid currentColor;border-radius:999px;padding:2px 6px}
   .demo .proj p{grid-column:1;margin:0;color:var(--muted);font-size:12.5px;max-width:300px}
-  .demo .proj .out{grid-column:2;grid-row:1 / span 2;align-self:center;font-family:var(--sans);font-size:11px;color:var(--accent);text-decoration:none;white-space:nowrap}
-  .demo .proj .out::after{content:" →"}
+  .demo .proj-links{grid-column:2;grid-row:1 / span 2;align-self:center;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .demo .proj .out{font-family:var(--sans);font-size:11px;color:var(--accent);text-decoration:none;white-space:nowrap}
+  .demo .proj .out::after{content:" ↗"}
+  .demo .proj .repo{font-family:var(--sans);font-size:11px;color:var(--muted);text-decoration:none;white-space:nowrap}
+  .demo .proj .repo:hover{color:var(--ink);text-decoration:underline}
+  .demo .entry{padding-bottom:12px}
+  .demo .entry + .entry{border-top:1px solid var(--rule);padding-top:12px}
+  .demo .entry:last-child{padding-bottom:0}
+  .demo .entry-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .demo .entry-head h4{margin:0;font-family:var(--serif);font-size:15px;font-weight:400;letter-spacing:-.01em}
+  .demo .dates{font-family:var(--sans);font-size:9px;color:var(--muted);white-space:nowrap}
+  .demo .roles{font-family:var(--sans);font-size:9.5px;color:var(--muted);margin:3px 0 8px}
   .demo ul.dash{list-style:none;margin:0;padding:0}
   .demo ul.dash li{position:relative;padding-left:16px;margin:0 0 6px;font-size:12.5px;line-height:1.5;color:var(--soft)}
   .demo ul.dash li::before{content:"—";position:absolute;left:0;color:var(--muted)}
@@ -223,18 +235,22 @@
       <div>
         <div class="b-space-row"><code>.wrap max-width</code><div class="b-bar" style="width:100%"></div></div>
         <div class="b-space-row"><span>1080px</span><span class="desc">Contenedor central · padding lateral 40px (22px ≤820px)</span></div>
-        <div class="b-space-row"><code>header.top</code><span class="desc">padding 28px 0 · gap 24px</span></div>
-        <div class="b-space-row"><code>.hero</code><span class="desc">padding 112px 0 96px · mobile 44px 0 56px</span></div>
+        <div class="b-space-row"><code>header.top</code><span class="desc">padding 28px 0 · gap 22px · sticky en todos los anchos</span></div>
+        <div class="b-space-row"><code>--header-offset</code><span class="desc">96px · 116px ≤820px · scroll-margin-top de las anclas</span></div>
+        <div class="b-space-row"><code>.hero</code><span class="desc">padding 112px 0 96px · mobile 44px 0 56px · borde inferior --rule</span></div>
+        <div class="b-space-row"><code>.hero-grid</code><span class="desc">minmax(0,1fr) auto · gap 16px 24px · align-items end · 1 columna en mobile</span></div>
         <div class="b-space-row"><code>.sec</code><span class="desc">grid 190px 1fr · gap 36px · padding 52px 0 60px · mobile gap 18px</span></div>
       </div>
       <div>
-        <div class="b-space-row"><code>.row</code><span class="desc">padding 13px 0 · gap 8px 24px</span></div>
+        <div class="b-space-row"><code>.entry</code><span class="desc">padding-bottom 26px · + .entry padding-top 26px y borde --rule</span></div>
+        <div class="b-space-row"><code>.fox-wrap</code><span class="desc">clamp(230px, 25vw, 310px) · mobile clamp(180px, 52vw, 220px) centrado</span></div>
         <div class="b-space-row"><code>.proj</code><span class="desc">padding 22px 16px · margin 0 -16px · gap 6px 24px</span></div>
         <div class="b-space-row"><code>ul.dash li</code><span class="desc">padding-left 24px · margin-bottom 12px</span></div>
         <div class="b-space-row"><code>footer</code><span class="desc">padding 26px 0 48px</span></div>
         <div class="b-radii">
           <div class="b-radius"><span class="box" style="border-radius:6px"></span><span><code>6px</code><br><span>.skip</span></span></div>
           <div class="b-radius"><span class="box" style="border-radius:8px"></span><span><code>8px</code><br><span>.proj hover</span></span></div>
+          <div class="b-radius"><span class="box" style="border-radius:22px"></span><span><code>22px</code><br><span>.fox-guardian</span></span></div>
           <div class="b-radius"><span class="box" style="border-radius:999px"></span><span><code>999px</code><br><span>.pill · .tag</span></span></div>
         </div>
       </div>
@@ -260,7 +276,7 @@
         <div class="b-demo"><span class="dot" style="border-radius:8px;width:56px;height:26px;background:var(--surface);border:1px solid var(--rule)"></span></div>
       </div>
     </div>
-    <p class="b-motion-note">Sin tokens de duración/easing en el código: estos son los valores literales de <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">src/styles/global.css</code>. Con <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">prefers-reduced-motion: reduce</code> se desactivan todas las transiciones y el scroll suave. Sombras: sin <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">box-shadow</code>; elevación con <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">--surface</code>, <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">--rule</code> y header sticky con blur(12px).</p>
+    <p class="b-motion-note">Sin tokens de duración/easing en el código: estos son los valores literales de <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">src/styles/global.css</code>. Con <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">prefers-reduced-motion: reduce</code> se desactivan todas las transiciones y el scroll suave. Sombras: sin <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">box-shadow</code>; elevación con <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">--surface</code>, <code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">--rule</code> y header sticky con backdrop-filter blur(12px) en todos los anchos. El skip link (<code style="font-family:ui-monospace,Menlo,monospace;font-size:11px">.skip</code>) vive fuera de pantalla con translateY(-200%) hasta recibir foco.</p>
   </section>
 
   <section class="b-block" aria-labelledby="c-comp">
@@ -274,23 +290,38 @@
             <nav class="links" aria-label="Secciones (demo)">
               <a href="#c-comp">Experiencia</a>
               <a href="#c-comp">Proyectos</a>
+            </nav>
+            <div class="toggles">
               <button class="pill" type="button">Papel</button>
               <button class="pill" type="button">EN</button>
-            </nav>
+            </div>
           </header>
           <div class="hero">
-            <p class="role">Desarrollador de software</p>
-            <h3 class="big">Emanuel Arias</h3>
-            <p class="lead">Hace más de diez años que trabajo en la industria IT. Pasé siete en Mercado Libre y hoy trabajo por mi cuenta.</p>
-            <div class="here"><span>Tandil, Argentina</span><a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a><a href="https://github.com/manuarias">GitHub</a></div>
+            <div class="hero-grid">
+              <div>
+                <p class="role">Desarrollador de software</p>
+                <h3 class="big">Emanuel Arias</h3>
+                <p class="lead">Hace más de diez años que trabajo en la industria IT. Pasé siete en Mercado Libre y hoy trabajo por mi cuenta.</p>
+                <div class="here"><span>Tandil, Argentina</span><a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a><a href="https://github.com/manuarias">GitHub</a></div>
+              </div>
+              <div class="fox-guardian" aria-hidden="true">zorro</div>
+            </div>
           </div>
           <div class="sec">
             <div class="sec-head"><h4>Experiencia</h4></div>
             <div>
-              <ul class="dash">
-                <li>Fui owner del core de KITs y de Seller University.</li>
-                <li>Coordiné un squad de nueve personas.</li>
-              </ul>
+              <div class="entry">
+                <div class="entry-head"><h4>Mercado Libre</h4><span class="dates">2018 – 2025</span></div>
+                <p class="roles">Junior Developer · Software Engineer · Senior Backend Engineer · Project Leader</p>
+                <ul class="dash">
+                  <li>Fui owner del core de KITs y de Seller University.</li>
+                  <li>Coordiné un squad de nueve personas.</li>
+                </ul>
+              </div>
+              <div class="entry">
+                <div class="entry-head"><h4>EXO CORP</h4><span class="dates">2017 – 2018</span></div>
+                <p class="roles">Desarrollador de software (Node.js, Python, Docker).</p>
+              </div>
             </div>
           </div>
           <div class="sec" style="border-bottom:0">
@@ -298,11 +329,16 @@
             <div>
               <article class="proj">
                 <h4>Ayni</h4>
-                <a class="out" href="https://ayni.tinku.ar">ayni.tinku.ar</a>
+                <div class="proj-links">
+                  <a class="out" href="https://ayni.tinku.ar">ayni.tinku.ar</a>
+                </div>
                 <p>App de finanzas “de a dos” para una pareja. Java, Postgres, PWA, en infra propia.</p>
               </article>
               <article class="proj">
                 <h4>Uber Helper Agent <span class="tag">en construcción</span></h4>
+                <div class="proj-links">
+                  <a class="repo" href="https://github.com/manuarias/uber_helper_agent">GitHub ↗</a>
+                </div>
                 <p>Agente de Telegram que responde cuánto ganaste por sesión y por hora.</p>
               </article>
             </div>
@@ -322,23 +358,38 @@
             <nav class="links" aria-label="Secciones (demo)">
               <a href="#c-comp">Experiencia</a>
               <a href="#c-comp">Proyectos</a>
+            </nav>
+            <div class="toggles">
               <button class="pill" type="button">Noche</button>
               <button class="pill" type="button">EN</button>
-            </nav>
+            </div>
           </header>
           <div class="hero">
-            <p class="role">Desarrollador de software</p>
-            <h3 class="big">Emanuel Arias</h3>
-            <p class="lead">Hace más de diez años que trabajo en la industria IT. Pasé siete en Mercado Libre y hoy trabajo por mi cuenta.</p>
-            <div class="here"><span>Tandil, Argentina</span><a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a><a href="https://github.com/manuarias">GitHub</a></div>
+            <div class="hero-grid">
+              <div>
+                <p class="role">Desarrollador de software</p>
+                <h3 class="big">Emanuel Arias</h3>
+                <p class="lead">Hace más de diez años que trabajo en la industria IT. Pasé siete en Mercado Libre y hoy trabajo por mi cuenta.</p>
+                <div class="here"><span>Tandil, Argentina</span><a href="mailto:arias.emanuel@gmail.com">arias.emanuel@gmail.com</a><a href="https://github.com/manuarias">GitHub</a></div>
+              </div>
+              <div class="fox-guardian" aria-hidden="true">zorro</div>
+            </div>
           </div>
           <div class="sec">
             <div class="sec-head"><h4>Experiencia</h4></div>
             <div>
-              <ul class="dash">
-                <li>Fui owner del core de KITs y de Seller University.</li>
-                <li>Coordiné un squad de nueve personas.</li>
-              </ul>
+              <div class="entry">
+                <div class="entry-head"><h4>Mercado Libre</h4><span class="dates">2018 – 2025</span></div>
+                <p class="roles">Junior Developer · Software Engineer · Senior Backend Engineer · Project Leader</p>
+                <ul class="dash">
+                  <li>Fui owner del core de KITs y de Seller University.</li>
+                  <li>Coordiné un squad de nueve personas.</li>
+                </ul>
+              </div>
+              <div class="entry">
+                <div class="entry-head"><h4>EXO CORP</h4><span class="dates">2017 – 2018</span></div>
+                <p class="roles">Desarrollador de software (Node.js, Python, Docker).</p>
+              </div>
             </div>
           </div>
           <div class="sec" style="border-bottom:0">
@@ -346,11 +397,16 @@
             <div>
               <article class="proj">
                 <h4>Ayni</h4>
-                <a class="out" href="https://ayni.tinku.ar">ayni.tinku.ar</a>
+                <div class="proj-links">
+                  <a class="out" href="https://ayni.tinku.ar">ayni.tinku.ar</a>
+                </div>
                 <p>App de finanzas “de a dos” para una pareja. Java, Postgres, PWA, en infra propia.</p>
               </article>
               <article class="proj">
                 <h4>Uber Helper Agent <span class="tag">en construcción</span></h4>
+                <div class="proj-links">
+                  <a class="repo" href="https://github.com/manuarias/uber_helper_agent">GitHub ↗</a>
+                </div>
                 <p>Agente de Telegram que responde cuánto ganaste por sesión y por hora.</p>
               </article>
             </div>
@@ -364,8 +420,8 @@
       </div>
     </div>
     <div class="b-rules">
-      <div class="b-rule"><strong>Foco y teclado</strong>:focus-visible con outline 2px --accent y offset 3px (2px en .pill). Skip link visible al enfocar. Targets de 44px en mobile o pointer: coarse.</div>
-      <div class="b-rule"><strong>Breakpoint</strong>820px: una columna, header envuelve, padding lateral 22px, hero y secciones más compactos, nav sin sticky.</div>
+      <div class="b-rule"><strong>Foco y teclado</strong>:focus-visible con outline 2px --accent y offset 3px (2px en .pill, 6px en .fox-guardian). Skip link (.skip) visible al enfocar. Targets de 44px en mobile o pointer: coarse.</div>
+      <div class="b-rule"><strong>Breakpoint</strong>820px: header sticky en todos los anchos; en mobile pasa a dos filas (brand + toggles arriba, nav abajo), una columna, padding lateral 22px, hero y secciones más compactos, zorro centrado.</div>
       <div class="b-rule"><strong>Sin terceros</strong>Sin analytics, CDN, fuentes remotas ni scripts externos. Todo recurso es propio y del mismo origen.</div>
     </div>
   </section>

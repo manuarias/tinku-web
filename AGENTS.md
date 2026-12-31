@@ -25,6 +25,7 @@ npm install                              # dependencias (Node 24)
 npm run dev                              # servidor de desarrollo
 npm run build                            # build estático en dist/ (lo que corre el CI)
 npm run preview                          # servir el build localmente
+npm run design:sync                      # resincroniza design/system.md con src/styles/global.css
 node scripts/release-tag.mjs --dry-run   # próximo tag sin crear nada
 ```
 
@@ -34,6 +35,7 @@ node scripts/release-tag.mjs --dry-run   # próximo tag sin crear nada
 - **Tailwind v4 CSS-first.** Los estilos se escriben en `src/styles/global.css` (`@import "tailwindcss";` y `@theme` para tokens); no agregar `tailwind.config.js` ni PostCSS salvo necesidad real.
 - **Idioma.** Español primero (`/` con `<html lang="es">`) e inglés en `/en/` (`<html lang="en">`); cada texto visible sale de `src/data/translations.json` (claves en paridad `es`/`en`), sin literales duplicados que se desincronicen.
 - **Temas.** Oscuro **Noche** por defecto, claro **Papel** como alternativa; los tokens de ambos temas viven en `src/styles/global.css`.
+- **Design system sincronizado.** Si se toca `src/styles/global.css`, hay que resincronizar `design/system.md` (la prosa de componentes/espaciado/tipografía a mano) y correr `npm run design:sync`, que actualiza valores de tokens y la huella; `npm test` falla si `design/system.md` no coincide con `global.css`.
 - **Copy real.** El texto visible sale del artboard elegido (`design/portfolio-emanuel/04-noche-papel.html`). No inventar datos, cifras, fechas, clientes ni enlaces: si falta contenido, se pregunta.
 - **Accesibilidad y SEO básicos.** `lang`, `title`, `meta description`, `canonical`, `hreflang` y JSON-LD por idioma; contraste y foco visibles en ambos temas; HTML semántico.
 - **Dependencias mínimas.** Astro, `tailwindcss` y `@tailwindcss/vite`; cualquier dependencia nueva se justifica.

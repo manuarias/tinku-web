@@ -16,6 +16,25 @@ const es = translations.es;
 const en = translations.en;
 
 const sourceCss = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+const foxEngineSource = readFileSync(
+  new URL('../src/scripts/fox-guardian.js', import.meta.url),
+  'utf8',
+);
+const foxComponentSource = readFileSync(
+  new URL('../src/components/FoxGuardian.astro', import.meta.url),
+  'utf8',
+);
+
+const FOX_FILES = [
+  'fox-atlas.webp',
+  'fox-atlas-stand.webp',
+  'fox-proxy-mesh.bin',
+  'fox-proxy-mesh-stand.bin',
+  'fox-atlas.json',
+  'fox-atlas-stand.json',
+  'fox-proxy-mesh.json',
+  'fox-proxy-mesh-stand.json',
+];
 
 const PAGES = [
   ['index.html', html],
@@ -81,6 +100,7 @@ const EXPECTED_KEYS = [
   'theme.night',
   'theme.toLight',
   'theme.toDark',
+  'fox.aria',
 ];
 
 test('document language, title, canonical and og:image use the expected absolute URLs', () => {
@@ -708,6 +728,120 @@ test('English page renders the English copy and the same structure', () => {
   assert.match(htmlEn, /<a\b[^>]*\bhref="#proyectos"[^>]*>Projects<\/a>/);
   assert.match(htmlEn, /<a\b[^>]*\bhref="#sobre-mi"[^>]*>About<\/a>/);
   assert.match(htmlEn, /<a\b[^>]*\bhref="#contacto"[^>]*>Contact<\/a>/);
+});
+
+test('fox guardian container and canvas are rendered in both languages', () => {
+  for (const [name, page, lang] of [
+    ['index.html', html, 'es'],
+    ['en/index.html', htmlEn, 'en'],
+  ]) {
+    const fox = page.match(
+      /<div\b[^>]*\bclass="fox-guardian"[^>]*>[\s\S]*?<\/div>/,
+    )?.[0];
+    assert.ok(fox, `${name}: fox guardian container is missing`);
+    assert.match(fox, /\brole="img"/, `${name}: fox must have role=img`);
+    assert.match(fox, /\btabindex="0"/, `${name}: fox must be focusable`);
+    assert.match(fox, /\bdata-fox-guardian\b/, `${name}: fox init hook is missing`);
+    assert.match(fox, /\bdata-fox-base="\/zorro\/"/, `${name}: fox asset base is missing`);
+    assert.ok(
+      fox.includes(`aria-label="${translations[lang]['fox.aria']}"`),
+      `${name}: fox aria-label must match translations.json`,
+    );
+    assert.doesNotMatch(
+      fox,
+      /\baria-describedby\b/,
+      `${name}: fox must not point at a removed help text`,
+    );
+    assert.ok(
+      fox.match(/\baria-label="([^"]*)"/)?.[1]?.trim().length > 0,
+      `${name}: fox aria-label must be present and non-empty`,
+    );
+    assert.match(
+      fox,
+      /<canvas\b[^>]*\bclass="fox-canvas"[^>]*\baria-hidden="true"[^>]*><\/canvas>/,
+      `${name}: fox canvas is missing`,
+    );
+    assert.ok(!/fox-help/.test(page), `${name}: fox must not render the help paragraph`);
+    assert.ok(
+      !decodeEntities(page).includes('Arrastrá para girar') &&
+        !decodeEntities(page).includes('Drag to turn ·'),
+      `${name}: visible fox instructions text is still shipped`,
+    );
+  }
+});
+
+test('fox layout keeps it bottom-right in the hero and centered on mobile', () => {
+  assert.doesNotMatch(sourceCss, /\.fox-help\b/, 'the unused help text rule must be gone');
+  assert.match(
+    sourceCss,
+    /\.fox-wrap\{[^}]*justify-self:end[^}]*width:clamp\(230px,25vw,310px\)/,
+    'desktop fox stays right-aligned with its clamp width',
+  );
+  const mobileBlock = sourceCss.split('@media (max-width:820px)')[1] ?? '';
+  assert.match(mobileBlock, /\.fox-wrap\{[^}]*justify-self:center/, 'mobile fox must be centered');
+  assert.match(
+    mobileBlock,
+    /\.fox-wrap\{[^}]*width:clamp\(180px,52vw,220px\)/,
+    'mobile fox must use a sensible clamped width',
+  );
+  assert.match(mobileBlock, /\.fox-wrap\{[^}]*margin-top:/, 'mobile fox needs a small top margin');
+});
+
+test('fox runtime assets live under public/zorro and fit the byte budget', () => {
+  const pubDir = new URL('../public/zorro/', import.meta.url);
+  const distDir = distUrl('zorro/');
+  let total = 0;
+  for (const file of FOX_FILES) {
+    const pubFile = new URL(file, pubDir);
+    const distFile = new URL(file, distDir);
+    assert.ok(existsSync(pubFile), `public/zorro/${file} is missing`);
+    assert.ok(existsSync(distFile), `dist/zorro/${file} is missing`);
+    const bytes = readFileSync(pubFile);
+    assert.ok(bytes.length > 0, `public/zorro/${file} is empty`);
+    total += bytes.length;
+    if (file.endsWith('.webp')) {
+      assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', `${file}: WebP RIFF header`);
+      assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', `${file}: WebP signature`);
+    }
+    if (file.endsWith('.json')) {
+      assert.doesNotThrow(() => JSON.parse(bytes.toString('utf8')), `${file}: invalid JSON`);
+    }
+  }
+  assert.ok(total <= 1_300_000, `fox runtime assets weigh ${total} B, over the 1.3 MB budget`);
+});
+
+test('fox engine is same-origin, lazy-loads the standing pose and drops lab hooks', () => {
+  for (const [name, source] of [
+    ['src/scripts/fox-guardian.js', foxEngineSource],
+    ['src/components/FoxGuardian.astro', foxComponentSource],
+  ]) {
+    assert.doesNotMatch(source, /https?:\/\//i, `${name}: third-party URL is not allowed`);
+    assert.doesNotMatch(source, /(?:src|href)="\/\//i, `${name}: protocol-relative URL is not allowed`);
+  }
+  assert.doesNotMatch(foxEngineSource, /fallaParado/, 'lab debug query hook must be gone');
+  assert.doesNotMatch(foxEngineSource, /window\.zorro/, 'lab window.zorro hook must be gone');
+  assert.doesNotMatch(foxEngineSource, /\bpausar\s*\(/, 'lab pause hook must be gone');
+  assert.match(foxEngineSource, /data-fox-guardian|data-fox-base/, 'engine reads the component data attributes');
+  assert.match(foxEngineSource, /pedirPose\('stand'\)/, 'standing pose must be requested on demand');
+  assert.match(foxEngineSource, /prefers-reduced-motion:\s*reduce/, 'engine must handle reduced motion');
+  assert.match(foxEngineSource, /quieto\.matches/, 'reduced-motion branch is missing');
+  assert.match(foxEngineSource, /IntersectionObserver/, 'engine must pause offscreen with IntersectionObserver');
+  assert.match(foxEngineSource, /visibilitychange/, 'engine must pause when the tab is hidden');
+  assert.match(foxEngineSource, /devicePixelRatio/, 'engine must cap the canvas pixel ratio');
+  assert.match(foxEngineSource, /Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/, 'canvas pixel ratio cap must be 2');
+  assert.match(foxComponentSource, /import '..\/scripts\/fox-guardian\.js'/, 'component must bundle the engine module');
+});
+
+test('fox translations stay in parity with the localized aria string', () => {
+  for (const key of ['fox.aria']) {
+    assert.equal(typeof es[key], 'string');
+    assert.equal(typeof en[key], 'string');
+    assert.ok(es[key].trim().length > 0, `empty es ${key}`);
+    assert.ok(en[key].trim().length > 0, `empty en ${key}`);
+    assert.notEqual(es[key], en[key], `${key} must be localized`);
+  }
+  assert.match(es['fox.aria'], /arrastralo/i);
+  assert.match(en['fox.aria'], /drag/i);
 });
 
 test('default Spanish copy and English translation strings are present', () => {

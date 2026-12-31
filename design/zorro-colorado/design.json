@@ -1,0 +1,27 @@
+{
+  "title": "Zorro colorado como acento de color",
+  "brief": "Explorar un zorro colorado (culpeo) como acento de color para el sitio personal de Emanuel Arias, sobre la base Noche/Papel: un zorro vivo en la página y usos en modo mini, incluido un juego chico. Tres direcciones distintas de estrategia visual y de color.",
+  "artboards": [
+    {
+      "file": "01-zorro-guardian.html",
+      "title": "Zorro guardián",
+      "tradeoff": "Un zorro colorado de papel calcado de la imagen de referencia: sentado con orejas grandes de interior marrón, mejillas blancas en punta, ojos y nariz facetados, peto blanco, patas con medias marrones y cola en bola. Es un títere SVG articulado de papel recortado (borde de corte oscuro, labio claro en las aristas iluminadas, sombras cálidas entre capas y fibra sutil, no malla 3D): se para en cuatro patas y se vuelve a sentar, mira al puntero, ladéa la cabeza, mueve orejas, parpadea y entrecierra los ojos, bosteza, da la pata, menea la cola y salta. Mantiene inclinación con arrastre o flechas (giro leve, ya no 360°). Máxima fidelidad a la imagen; el hero carga más peso y el zorro tiene que ser el único protagonista. Modo mini: el mismo zorro pasea por el pie y saluda al tocarlo.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-zorro-pixel.html",
+      "title": "Zorro pixel",
+      "tradeoff": "Sprite pixelado en la marca, las secciones, el hero y un juego chico («Zorro salta»), con el acento de Noche pasado de lima a cobre; muy reconocible y repetible en cualquier rincón, aunque el pixel art dialoga menos con la serif y el juego suma código y pruebas.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-zorro-sierras.html",
+      "title": "Zorro y las sierras",
+      "tradeoff": "El color entra como una escena a sangre de las sierras de Tandil con el zorro y un juego de atrapar hojas; identidad local fuerte y juego integrado al paisaje, pero es el mayor cambio al ritmo sobrio del sitio y pide cuidar peso y performance.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

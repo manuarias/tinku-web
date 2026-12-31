@@ -20,9 +20,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = join(HERE, 'renders');
 
 // ------------------------------------------------------------------ imagen
-const W = 700;
-const H = 800;
-const SS = 3;
+export const W = 700;
+export const H = 800;
+export const SS = 3;
 
 // --------------------------------------------------------------- vectorcitos
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -49,36 +49,44 @@ export const linToSrgb = (c) => [
 // ----------------------------------------------------- pliegues de papel
 // Aristas compartidas por dos triángulos cuya normal cambia > ~16°: son los
 // pliegues reales del papercraft (los quads planos no generan línea).
-export const TRI_COUNT = FOX.triangles.length;
-export const TRI_NORMALS = FOX.triangles.map((t) => {
-  const p0 = FOX.vertices[t.a], p1 = FOX.vertices[t.b], p2 = FOX.vertices[t.c];
-  return norm(cross(sub(p1, p0), sub(p2, p0)));
-});
-export const CREASES = (() => {
+// Prepara una malla cualquiera (mismo formato que fox-mesh.mjs) para el
+// rasterizador: normales por triángulo y lista de pliegues (aristas entre dos
+// triángulos con cambio de normal > 16°).
+export function prepMesh(mesh) {
+  const normals = mesh.triangles.map((t) => {
+    const p0 = mesh.vertices[t.a], p1 = mesh.vertices[t.b], p2 = mesh.vertices[t.c];
+    return norm(cross(sub(p1, p0), sub(p2, p0)));
+  });
   const map = new Map();
-  FOX.triangles.forEach((t, i) => {
+  mesh.triangles.forEach((t, i) => {
     for (const [a, b] of [[t.a, t.b], [t.b, t.c], [t.c, t.a]]) {
       const k = a < b ? `${a}|${b}` : `${b}|${a}`;
       if (!map.has(k)) map.set(k, []);
       map.get(k).push(i);
     }
   });
-  const out = [];
+  const creases = [];
   const COS_T = Math.cos((16 * Math.PI) / 180);
   for (const [k, list] of map) {
     if (list.length !== 2) continue;
-    if (Math.abs(dot(TRI_NORMALS[list[0]], TRI_NORMALS[list[1]])) >= COS_T) continue;
+    if (Math.abs(dot(normals[list[0]], normals[list[1]])) >= COS_T) continue;
     const [a, b] = k.split('|').map(Number);
-    out.push({ a, b, t0: list[0], t1: list[1] });
+    creases.push({ a, b, t0: list[0], t1: list[1] });
   }
-  return out;
-})();
+  return { triCount: mesh.triangles.length, normals, creases };
+}
+
+export const CAM_SIT = { pitch: 9, dist: 4.35, target: [0, 0.645, 0.02], fov: 21 };
+export const SIT_PREP = prepMesh(FOX);
+export const TRI_COUNT = SIT_PREP.triCount;
+export const TRI_NORMALS = SIT_PREP.normals;
+export const CREASES = SIT_PREP.creases;
 export const CREASE_W = 1.05;    // ancho en píxeles de supersampling (~0.35 px finales)
 export const CREASE_DARK = 0.80; // cuánto oscurece el pliegue
 
 // ------------------------------------------------------------------ cámara
 
-function makeCamera(yawDeg, pitchDeg, dist, target, vfovDeg) {
+export function makeCamera(yawDeg, pitchDeg, dist, target, vfovDeg) {
   const yaw = (yawDeg * Math.PI) / 180;
   const pitch = (pitchDeg * Math.PI) / 180;
   const pos = [
@@ -94,7 +102,7 @@ function makeCamera(yawDeg, pitchDeg, dist, target, vfovDeg) {
 }
 
 // Proyecta un punto del mundo a píxeles (escala 1x) + profundidad de vista.
-function project(cam, p) {
+export function project(cam, p) {
   const d = sub(p, cam.pos);
   const x = dot(d, cam.right);
   const y = dot(d, cam.up);
@@ -123,7 +131,7 @@ export const faceJitter = (i) => {
 };
 
 // ------------------------------------------------------------ fondo y sombra
-function makeBackground() {
+export function makeBackground() {
   const bg = new Float32Array(W * H * 3);
   for (let y = 0; y < H; y++) {
     const ty = y / (H - 1);
@@ -147,13 +155,13 @@ function makeBackground() {
 
 // Sombra de contacto: se proyectan los triángulos al piso a lo largo de una
 // luz cenital (independiente de la luz de sombreado) y se difumina.
-function makeShadowMask() {
+export function makeShadowMask(mesh = FOX, camOpts = CAM_SIT) {
   const mask = new Float32Array(W * H);
   const shadowLight = norm([-0.30, 0.92, 0.26]); // dirección hacia la luz
-  const cam = makeCamera(0, 9, 4.35, [0, 0.645, 0.02], 21);
-  for (const t of FOX.triangles) {
+  const cam = makeCamera(0, camOpts.pitch, camOpts.dist, camOpts.target, camOpts.fov);
+  for (const t of mesh.triangles) {
     const pts = [t.a, t.b, t.c].map((vi) => {
-      const p = FOX.vertices[vi];
+      const p = mesh.vertices[vi];
       const k = p[1] / shadowLight[1];
       const g = [p[0] - shadowLight[0] * k, 0, p[2] - shadowLight[2] * k];
       return project(cam, g);
@@ -202,7 +210,7 @@ function makeShadowMask() {
   return src;
 }
 
-function applyShadow(bg, mask) {
+export function applyShadow(bg, mask) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const m = mask[y * W + x];
@@ -217,8 +225,8 @@ function applyShadow(bg, mask) {
 }
 
 // --------------------------------------------------------------- rasterizado
-function renderView(yawDeg, bg1x) {
-  const cam = makeCamera(yawDeg, 9, 4.35, [0, 0.645, 0.02], 21);
+export function renderView(mesh, prep, yawDeg, bg1x, camOpts = CAM_SIT) {
+  const cam = makeCamera(yawDeg, camOpts.pitch, camOpts.dist, camOpts.target, camOpts.fov);
   const sw = W * SS, sh = H * SS;
   const color = new Float32Array(sw * sh * 3);
   const depth = new Float32Array(sw * sh).fill(Infinity);
@@ -237,15 +245,15 @@ function renderView(yawDeg, bg1x) {
   }
 
   const matsLin = Object.fromEntries(
-    Object.entries(FOX.materials).map(([k, v]) => [k, srgbToLin(v)]),
+    Object.entries(mesh.materials).map(([k, v]) => [k, srgbToLin(v)]),
   );
 
   let drawn = 0;
-  const front = new Uint8Array(TRI_COUNT);
-  FOX.triangles.forEach((tri, fi) => {
-    const p0 = FOX.vertices[tri.a];
-    const p1 = FOX.vertices[tri.b];
-    const p2 = FOX.vertices[tri.c];
+  const front = new Uint8Array(prep.triCount);
+  mesh.triangles.forEach((tri, fi) => {
+    const p0 = mesh.vertices[tri.a];
+    const p1 = mesh.vertices[tri.b];
+    const p2 = mesh.vertices[tri.c];
     // normal y culling por normal (exacto en perspectiva)
     const n = norm(cross(sub(p1, p0), sub(p2, p0)));
     const c = [(p0[0] + p1[0] + p2[0]) / 3, (p0[1] + p1[1] + p2[1]) / 3, (p0[2] + p1[2] + p2[2]) / 3];
@@ -309,10 +317,10 @@ function renderView(yawDeg, bg1x) {
     color[o + 1] *= k;
     color[o + 2] *= k;
   };
-  for (const e of CREASES) {
+  for (const e of prep.creases) {
     if (!front[e.t0] && !front[e.t1]) continue;
-    const qa = project(cam, FOX.vertices[e.a]);
-    const qb = project(cam, FOX.vertices[e.b]);
+    const qa = project(cam, mesh.vertices[e.a]);
+    const qb = project(cam, mesh.vertices[e.b]);
     if (qa.z <= 0.05 || qb.z <= 0.05) continue;
     const x0 = qa.sx * SS, y0 = qa.sy * SS;
     const x1 = qb.sx * SS, y1 = qb.sy * SS;
@@ -408,7 +416,7 @@ export function encodePNG(w, h, rgb, channels = 3) {
 }
 
 // ------------------------------------------------------------- hoja de contactos
-function halfScale(rgb) {
+export function halfScale(rgb) {
   const w = W >> 1, h = H >> 1;
   const out = new Uint8Array(w * h * 3);
   for (let y = 0; y < h; y++) {
@@ -424,7 +432,7 @@ function halfScale(rgb) {
   }
   return { w, h, rgb: out };
 }
-function contactSheet(views) {
+export function contactSheet(views) {
   const tileW = W >> 1, tileH = H >> 1;
   const cols = views.length;
   const w = tileW * cols, h = tileH;
@@ -445,7 +453,7 @@ function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const t0 = Date.now();
   const bg1x = makeBackground();
-  applyShadow(bg1x, makeShadowMask());
+  applyShadow(bg1x, makeShadowMask(FOX, CAM_SIT));
 
   const views = [
     { name: 'front', yaw: 0 },
@@ -457,7 +465,7 @@ function main() {
   const rendered = [];
   for (const v of views) {
     const t = Date.now();
-    const { rgb, drawn } = renderView(v.yaw, bg1x);
+    const { rgb, drawn } = renderView(FOX, SIT_PREP, v.yaw, bg1x, CAM_SIT);
     const png = encodePNG(W, H, rgb);
     const file = join(OUT_DIR, `${v.name}.png`);
     writeFileSync(file, png);

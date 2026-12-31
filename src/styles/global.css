@@ -54,6 +54,16 @@ nav.links a:hover{color:var(--ink);text-decoration:underline}
 .pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .hero{padding:112px 0 96px;border-bottom:1px solid var(--rule)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:end}
+.hero-copy{min-width:0}
+/* Zorro guardián: canvas WebGL transparente sobre el fondo del tema. */
+.fox-wrap{display:none;justify-self:end;width:clamp(230px,25vw,310px);min-width:0}
+.fox-wrap.is-ready{display:block}
+.fox-guardian{position:relative;display:block;width:100%;aspect-ratio:1;cursor:grab;border-radius:22px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.fox-guardian.agarrado,.fox-guardian:active{cursor:grabbing}
+.fox-guardian:focus-visible{outline:2px solid var(--accent);outline-offset:6px}
+.fox-canvas{display:block;width:100%;height:100%;pointer-events:none}
+.fox-help{margin:8px 0 0;font-family:var(--sans);font-size:11px;line-height:1.45;color:var(--muted);text-align:right;max-width:310px}
 .role{font-family:var(--sans);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0 0 22px}
 h1{font-size:clamp(50px,8.6vw,104px);line-height:.94;letter-spacing:-.03em;font-weight:400;margin:0 0 36px}
 .lead{font-size:clamp(21px,2.4vw,27px);line-height:1.42;max-width:640px;margin:0 0 36px}
@@ -115,6 +125,9 @@ footer{padding:26px 0 48px;font-family:var(--sans);font-size:12px;color:var(--mu
   /* El h1 arranca en 40px: a 320px entra sin desbordar y a 390px queda en ~50px. */
   h1{font-size:clamp(40px,13vw,70px)}
   .hero{padding:44px 0 56px}
+  .hero-grid{grid-template-columns:1fr}
+  .fox-wrap{width:min(200px,56vw);margin-top:4px}
+  .fox-help{max-width:200px}
   .sec{grid-template-columns:1fr;gap:18px;padding:36px 0 44px}
   .proj{grid-template-columns:1fr}
   .proj-links{grid-column:1;grid-row:auto;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 16px}

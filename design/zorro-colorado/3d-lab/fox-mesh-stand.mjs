@@ -2,9 +2,9 @@
 // Variante de fox-mesh.mjs para la compuerta T9 (S9): el mismo personaje (misma
 // paleta, cabeza grande, orejas con panel marrón, ojos hexagonales, hocico y
 // mejillas blancas en punta, nariz oscura, peto blanco, medias marrones) en
-// postura cuadrúpeda: cuerpo horizontal, cuatro patas debajo, cuello alzado
-// mirando al frente y la cola continua tupida llevada atrás, levantada y con
-// la punta blanca (sin arrastrar).
+// postura cuadrúpeda: torso con cruz/cintura/cadera y peto en V, cuatro patas
+// debajo, cuello con nuca en pendiente, y la cola continua tupida llevada
+// atrás, levantada y con la punta blanca (sin arrastrar).
 //
 // Sistema: y arriba, suelo y=0, +z adelante (hacia el hocico), +x derecha del
 // espectador en la vista de frente (izquierda del zorro). Altura total ~1.26
@@ -335,81 +335,110 @@ for (const s of [1, -1]) {
 }
 
 // ================================================================== CUELLO
-// Tramo hexagonal del pecho a la base de la cabeza (eje inclinado hacia
-// adelante y arriba). La garganta (dos caras delanteras) es crema: continúa el
-// peto blanco bajo el mentón.
+// Tres anillos hexagonales (hombros → medio → base de la cabeza): el primero
+// queda dentro del cuerpo, el último dentro de la cabeza. La nuca sube en
+// pendiente desde la cruz hasta el cráneo y las dos caras de la garganta son
+// crema (siguen el peto blanco bajo el mentón).
 {
-  const axis = norm([0, 0.22, 0.13]);
   const U = [1, 0, 0];
-  const W = norm(cross(axis, U)); // "arriba-atrás" del cuello
-  const ring = (c, rx, ry) => {
+  const st = [
+    { c: [0, 0.470, 0.170], rx: 0.175, ry: 0.185 }, // dentro de los hombros
+    { c: [0, 0.600, 0.260], rx: 0.152, ry: 0.165 }, // medio
+    { c: [0, 0.720, 0.340], rx: 0.138, ry: 0.150 }, // dentro de la cabeza
+  ];
+  const rings = st.map((q, i) => {
+    const prev = st[Math.max(0, i - 1)].c, next = st[Math.min(st.length - 1, i + 1)].c;
+    const axis = norm(sub(next, prev));
+    const W = norm(cross(axis, U)); // "arriba-atrás" del cuello
     const pts = [];
     for (let k = 0; k < 6; k++) {
       const a = Math.PI / 2 - (k * Math.PI) / 3;
-      pts.push(add(c, add(scale(U, Math.cos(a) * rx), scale(W, Math.sin(a) * ry))));
+      pts.push(add(q.c, add(scale(U, Math.cos(a) * q.rx), scale(W, Math.sin(a) * q.ry))));
     }
-    return pts;
-  };
-  const cA = [0, 0.50, 0.20], cB = [0, 0.72, 0.34];
-  const A = ring(cA, 0.155, 0.150);
-  const B = ring(cB, 0.145, 0.155);
+    return { c: q.c, pts };
+  });
   const faces = [];
-  for (let k = 0; k < 6; k++) {
-    const j = (k + 1) % 6;
-    const dir = add(sub(scale(add(A[k], A[j]), 0.5), cA), sub(scale(add(B[k], B[j]), 0.5), cB));
-    const mat = (k === 2 || k === 3) ? 'cream' : 'coat';
-    faces.push({ mat, dir, pts: [A[k], A[j], B[j], B[k]] });
+  for (let b = 0; b < rings.length - 1; b++) {
+    const A = rings[b], B = rings[b + 1];
+    for (let k = 0; k < 6; k++) {
+      const j = (k + 1) % 6;
+      const dir = add(sub(scale(add(A.pts[k], A.pts[j]), 0.5), A.c), sub(scale(add(B.pts[k], B.pts[j]), 0.5), B.c));
+      const mat = (k === 2 || k === 3) ? 'cream' : 'coat';
+      faces.push({ mat, dir, pts: [A.pts[k], A.pts[j], B.pts[j], B.pts[k]] });
+    }
   }
-  faces.push({ mat: 'cream', dir: sub(cA, cB), pts: A });
-  faces.push({ mat: 'coat', dir: sub(cB, cA), pts: B });
-  addPart('neck', [0, 0.61, 0.275], faces);
+  faces.push({ mat: 'cream', dir: sub(rings[0].c, rings[1].c), pts: rings[0].pts });
+  faces.push({ mat: 'coat', dir: sub(rings[2].c, rings[1].c), pts: rings[2].pts });
+  addPart('neck', [0, 0.60, 0.26], faces);
 }
 
 // ================================================================== CUERPO
-// Barril horizontal: anillos octogonales en el plano xy a lo largo de z, del
-// pecho (z=+0.30) a la grupa (z=-0.34). El frente del pecho es la placa crema
-// del peto (con quilla central).
+// Torso horizontal con perfil de decágono en el plano xy, siete estaciones del
+// pecho a la grupa: cruz alta en los hombros, cintura recogida, cadera con
+// volumen (bulge de la pierna) y grupa redondeada. El frente del pecho es la
+// tapa del cuerpo; encima va la placa del peto en V (`bib`).
 {
-  const rings = [
-    { z: 0.280, yc: 0.495, w: 0.150, hh: 0.140 }, // pecho (frente)
-    { z: 0.190, yc: 0.495, w: 0.205, hh: 0.180 }, // hombros
-    { z: 0.050, yc: 0.490, w: 0.215, hh: 0.165 }, // costillas
-    { z: -0.090, yc: 0.485, w: 0.200, hh: 0.150 }, // vientre (recogido)
-    { z: -0.220, yc: 0.490, w: 0.210, hh: 0.160 }, // caderas
-    { z: -0.320, yc: 0.500, w: 0.150, hh: 0.130 }, // grupa
+  // perfil unidad (x, y) en sentido horario desde arriba
+  const PROF = [
+    [0.00, 1.00], [0.62, 0.86], [0.98, 0.35], [0.92, -0.42], [0.48, -0.92],
+    [0.00, -1.00], [-0.48, -0.92], [-0.92, -0.42], [-0.98, 0.35], [-0.62, 0.86],
   ];
-  const oct = (r) => {
-    const pts = [];
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      pts.push([r.w * Math.sin(a), r.yc + r.hh * Math.cos(a), r.z]);
-    }
-    return pts;
-  };
-  const lv = rings.map(oct);
+  const rings = [
+    { z: 0.285, yc: 0.500, w: 0.142, hh: 0.142 }, // pecho (frente)
+    { z: 0.200, yc: 0.500, w: 0.205, hh: 0.185 }, // hombros / cruz (arriba 0.685)
+    { z: 0.070, yc: 0.495, w: 0.215, hh: 0.166 }, // costillas (arriba 0.661)
+    { z: -0.060, yc: 0.490, w: 0.198, hh: 0.150 }, // cintura recogida (arriba 0.640)
+    { z: -0.170, yc: 0.492, w: 0.207, hh: 0.158 }, // cadera delantera
+    { z: -0.265, yc: 0.500, w: 0.226, hh: 0.170 }, // cadera / muslo (arriba 0.670)
+    { z: -0.345, yc: 0.505, w: 0.152, hh: 0.130 }, // grupa (arriba 0.635)
+  ];
+  const lv = rings.map((r) => PROF.map(([ux, uy]) => [r.w * ux, r.yc + r.hh * uy, r.z]));
   const faces = [];
   for (let b = 0; b < lv.length - 1; b++) {
     const f = lv[b], bk = lv[b + 1];
-    for (let k = 0; k < 8; k++) {
-      const j = (k + 1) % 8;
-      const mat = (k === 3 || k === 4) ? 'deep' : 'coat';
+    for (let k = 0; k < PROF.length; k++) {
+      const j = (k + 1) % PROF.length;
+      const mat = (k >= 3 && k <= 6) ? 'deep' : 'coat'; // panza en tono profundo
       faces.push({ mat, pts: [f[k], f[j], bk[j], bk[k]] });
     }
   }
-  // frente del pecho: peto crema con quilla
-  const keel = [0, 0.492, 0.312];
-  for (let k = 0; k < 8; k++) {
-    const j = (k + 1) % 8;
-    const mat = (k === 0 || k === 7) ? 'coat' : 'cream';
-    faces.push({ mat, pts: [keel, lv[0][k], lv[0][j]] });
-  }
-  // grupa (detrás; la cola sale de acá)
-  const rumpC = [0, 0.500, -0.342];
-  for (let k = 0; k < 8; k++) {
-    const j = (k + 1) % 8;
+  // tapa del pecho (el peto en V va encima) y tapa de la grupa
+  const chestC = [0, 0.500, 0.300];
+  const rumpC = [0, 0.505, -0.360];
+  for (let k = 0; k < PROF.length; k++) {
+    const j = (k + 1) % PROF.length;
+    faces.push({ mat: 'coat', pts: [chestC, lv[0][k], lv[0][j]] });
     faces.push({ mat: 'coat', pts: [rumpC, lv[lv.length - 1][k], lv[lv.length - 1][j]] });
   }
   addPart('body', [0, 0.46, -0.02], faces);
+}
+
+// ============================================================== PETO EN V
+// Placa blanca en V sobre el frente del pecho: arranca ancha bajo la garganta
+// crema, se abre en los hombros y baja en punta entre las patas delanteras.
+{
+  const RIDGE = 0.020;
+  const rows = [
+    { y: 0.585, hw: 0.088, z: 0.287 },
+    { y: 0.480, hw: 0.140, z: 0.289 },
+    { y: 0.395, hw: 0.088, z: 0.289 },
+  ];
+  const rowPts = rows.map((r) => ({
+    l: [-r.hw, r.y, r.z],
+    c: [0, r.y, r.z + RIDGE],
+    r: [r.hw, r.y, r.z],
+  }));
+  const tip = [0, 0.342, 0.276 + RIDGE * 0.6];
+  const faces = [];
+  for (let k = 0; k < rowPts.length - 1; k++) {
+    const lo = rowPts[k], hi = rowPts[k + 1];
+    faces.push({ mat: 'cream', pts: [lo.l, lo.c, hi.c, hi.l] });
+    faces.push({ mat: 'cream', pts: [lo.c, lo.r, hi.r, hi.c] });
+  }
+  const last = rowPts[rowPts.length - 1];
+  faces.push({ mat: 'cream', pts: [last.l, last.c, tip] });
+  faces.push({ mat: 'cream', pts: [last.c, last.r, tip] });
+  addPart('bib', [0, 0.44, 0.20], faces);
 }
 
 // ============================================================ PATAS DELANTERAS
@@ -462,8 +491,8 @@ for (const s of [1, -1]) {
 for (const s of [1, -1]) {
   const cx = 0.145 * s;
   buildLeg(s > 0 ? 'hind-right' : 'hind-left', cx, [
-    { y: 0.450, hw: 0.062, zc: -0.245 }, // dentro de la cadera
-    { y: 0.305, hw: 0.056, zc: -0.155 }, // rodilla (adelante)
+    { y: 0.440, hw: 0.060, zc: -0.200 }, // dentro de la cadera
+    { y: 0.305, hw: 0.056, zc: -0.135 }, // rodilla (adelante)
     { y: 0.165, hw: 0.050, zc: -0.225 }, // corvejón (atrás)
     { y: 0.055, hw: 0.052, zc: -0.205 }, // tobillo
     { y: 0.000, hw: 0.066, zc: -0.195, shape: PAW_SHAPE }, // pata
@@ -475,18 +504,18 @@ for (const s of [1, -1]) {
 // bushy blanca (0.118), llevada atrás y levantada en curva (no arrastra): sale
 // de la grupa, baja un poco y sube con la punta blanca mirando arriba/atrás.
 const TAIL_PATH = [
-  [0.020, 0.530, -0.270], // dentro de la grupa
-  [0.045, 0.512, -0.370],
-  [0.080, 0.478, -0.490],
-  [0.115, 0.448, -0.610],
-  [0.145, 0.436, -0.730],
-  [0.165, 0.456, -0.845],
-  [0.175, 0.508, -0.940], // bushy máximo
-  [0.170, 0.578, -1.000],
+  [0.020, 0.535, -0.270], // dentro de la grupa
+  [0.048, 0.528, -0.360],
+  [0.085, 0.505, -0.465],
+  [0.120, 0.478, -0.580],
+  [0.150, 0.465, -0.700],
+  [0.170, 0.482, -0.820],
+  [0.178, 0.530, -0.925], // bushy máximo
+  [0.170, 0.600, -0.990],
 ];
-const TAIL_RADII = [0.026, 0.040, 0.058, 0.078, 0.096, 0.112, 0.124, 0.096];
-const TAIL_TIP = [0.160, 0.658, -1.035];
-const TAIL_TIPDIR = [0.10, 0.60, -0.79];
+const TAIL_RADII = [0.046, 0.070, 0.094, 0.110, 0.122, 0.128, 0.126, 0.098];
+const TAIL_TIP = [0.158, 0.676, -1.032];
+const TAIL_TIPDIR = [0.10, 0.58, -0.80];
 {
   const n = TAIL_PATH.length;
   const rings = TAIL_PATH.map((C, i) => {
@@ -533,7 +562,7 @@ const TAIL_TIPDIR = [0.10, 0.60, -0.79];
     faces.push({ mat: matFor(dir, 99), dir, pts: [last.pts[k], last.pts[j], tip] });
   }
   faces.push({ mat: 'deep', dir: sub(rings[0].C, rings[1].C), pts: rings[0].pts });
-  addPart('tail', [0.10, 0.50, -0.65], faces);
+  addPart('tail', [0.10, 0.52, -0.62], faces);
 }
 
 // ------------------------------------------------------------------ EXPORT

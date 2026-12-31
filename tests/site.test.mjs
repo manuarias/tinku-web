@@ -101,7 +101,6 @@ const EXPECTED_KEYS = [
   'theme.toLight',
   'theme.toDark',
   'fox.aria',
-  'fox.help',
 ];
 
 test('document language, title, canonical and og:image use the expected absolute URLs', () => {
@@ -748,17 +747,44 @@ test('fox guardian container and canvas are rendered in both languages', () => {
       fox.includes(`aria-label="${translations[lang]['fox.aria']}"`),
       `${name}: fox aria-label must match translations.json`,
     );
-    assert.match(fox, /\baria-describedby="fox-guardian-help"/, `${name}: fox must reference its help text`);
+    assert.doesNotMatch(
+      fox,
+      /\baria-describedby\b/,
+      `${name}: fox must not point at a removed help text`,
+    );
+    assert.ok(
+      fox.match(/\baria-label="([^"]*)"/)?.[1]?.trim().length > 0,
+      `${name}: fox aria-label must be present and non-empty`,
+    );
     assert.match(
       fox,
       /<canvas\b[^>]*\bclass="fox-canvas"[^>]*\baria-hidden="true"[^>]*><\/canvas>/,
       `${name}: fox canvas is missing`,
     );
+    assert.ok(!/fox-help/.test(page), `${name}: fox must not render the help paragraph`);
     assert.ok(
-      page.includes(`<p class="fox-help" id="fox-guardian-help">${translations[lang]['fox.help']}</p>`),
-      `${name}: fox help text must be localized`,
+      !decodeEntities(page).includes('Arrastrá para girar') &&
+        !decodeEntities(page).includes('Drag to turn ·'),
+      `${name}: visible fox instructions text is still shipped`,
     );
   }
+});
+
+test('fox layout keeps it bottom-right in the hero and centered on mobile', () => {
+  assert.doesNotMatch(sourceCss, /\.fox-help\b/, 'the unused help text rule must be gone');
+  assert.match(
+    sourceCss,
+    /\.fox-wrap\{[^}]*justify-self:end[^}]*width:clamp\(230px,25vw,310px\)/,
+    'desktop fox stays right-aligned with its clamp width',
+  );
+  const mobileBlock = sourceCss.split('@media (max-width:820px)')[1] ?? '';
+  assert.match(mobileBlock, /\.fox-wrap\{[^}]*justify-self:center/, 'mobile fox must be centered');
+  assert.match(
+    mobileBlock,
+    /\.fox-wrap\{[^}]*width:clamp\(180px,52vw,220px\)/,
+    'mobile fox must use a sensible clamped width',
+  );
+  assert.match(mobileBlock, /\.fox-wrap\{[^}]*margin-top:/, 'mobile fox needs a small top margin');
 });
 
 test('fox runtime assets live under public/zorro and fit the byte budget', () => {
@@ -806,8 +832,8 @@ test('fox engine is same-origin, lazy-loads the standing pose and drops lab hook
   assert.match(foxComponentSource, /import '..\/scripts\/fox-guardian\.js'/, 'component must bundle the engine module');
 });
 
-test('fox translations stay in parity with localized aria and help strings', () => {
-  for (const key of ['fox.aria', 'fox.help']) {
+test('fox translations stay in parity with the localized aria string', () => {
+  for (const key of ['fox.aria']) {
     assert.equal(typeof es[key], 'string');
     assert.equal(typeof en[key], 'string');
     assert.ok(es[key].trim().length > 0, `empty es ${key}`);

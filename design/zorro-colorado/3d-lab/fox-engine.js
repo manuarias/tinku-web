@@ -13,10 +13,11 @@
 //
 // Comportamiento (T10): cuando hay puntero rastreado, la pose y los gestos los
 // manejan tres zonas por distancia al zorro (en lados del recuadro): cerca
-// (<=0.28) → se para; medio (0.28..0.85) → sentado y sigue con la mirada;
-// lejos (>=0.85, o el puntero se fue / blur / touch suelto) → sentado y bosteza
-// cada ~7 s. Histéresis 0.10 y debounce 0.18 s; arrastrando se congela. Sin
-// puntero rastreado corre la rotación genérica de gestos (T9b).
+// (<=0.40) → se para; medio (0.40..1.45) → sentado y sigue con la mirada;
+// lejos (>=1.45, o el puntero se fue / blur / touch suelto) → sentado y bosteza
+// cada ~7 s. Histéresis 0.10 en cerca y 0.20 en lejos, debounce 0.18 s;
+// arrastrando se congela. Sin puntero rastreado corre la rotación genérica de
+// gestos (T9b).
 
 const STEP = (Math.PI * 2) / 40;              // 9° por vista
 const C8 = Math.cos((8 * Math.PI) / 180);     // elevación horneada del atlas
@@ -246,10 +247,10 @@ let trans = null;
 // medidas del puntero al centro del zorro (el encuadre lo centra en x≈0.5 y
 // la silueta centra en y≈0.51).
 const ZONA = {
-  cercaEntra: 0.28,   // d <= 0.28 → cerca
-  cercaSale: 0.38,    // desde cerca, d > 0.38 → sale (histéresis 0.10)
-  lejosEntra: 0.85,   // d >= 0.85 → lejos
-  lejosSale: 0.75,    // desde lejos, d < 0.75 → sale (histéresis 0.10)
+  cercaEntra: 0.40,   // d <= 0.40 → cerca
+  cercaSale: 0.50,    // desde cerca, d > 0.50 → sale (histéresis 0.10)
+  lejosEntra: 1.45,   // d >= 1.45 → lejos
+  lejosSale: 1.25,    // desde lejos, d < 1.25 → sale (histéresis 0.20)
   debounce: 0.18,     // s de animación que la candidata debe sostenerse
   yawnPrimero: 1.2,   // s desde entrar en lejos hasta el primer bostezo
   yawnCada: 7.0,      // s entre bostezos mientras está lejos
@@ -557,7 +558,8 @@ function distanciaPuntero() {
   return Math.hypot(puntero.x - cx, puntero.y - cy) / r.width;
 }
 
-// Zona candidata con histéresis (margen 0.10 entre entrar y salir).
+// Zona candidata con histéresis (margen 0.10 en cerca y 0.20 en lejos entre
+// entrar y salir).
 function candidatoZona(z, d) {
   if (d === Infinity) return 'lejos';
   if (z === 'cerca') {

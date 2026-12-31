@@ -740,7 +740,8 @@ const etapas = {
     const carga0 = await ch.evalJs('({ poses: window.zorro.poses, bytes: window.zorro.bytes })');
     ok(carga0.poses.length === 1 && carga0.poses[0] === 'sit' && carga0.bytes.sit > 0 && carga0.bytes.stand === undefined,
       `carga inicial sólo la pose sentada (${carga0.poses.join(',')}, ${carga0.bytes.sit} B)`);
-    const geo = await ch.evalJs(`(() => { const b = document.getElementById('escena').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.51, w: b.width }; })()`);
+    const medirEscena = () => ch.evalJs(`(() => { const b = document.getElementById('escena').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * 0.51, w: b.width }; })()`);
+    let geo = await medirEscena();
     const pt = (dx, dy) => ({ x: Math.round(geo.x + dx * geo.w), y: Math.round(geo.y + dy * geo.w) });
     const moverA = async (dx, dy) => {
       const p = pt(dx, dy);
@@ -753,10 +754,17 @@ const etapas = {
       return false;
     };
 
-    // 2a) LEJOS: sentado y bosteza al rato; repite.
-    await moverA(0.6, 0.68);
+    // 2a) LEJOS: sentado y bosteza al rato; repite. La zona lejos empieza a
+    //     1.45 lados del recuadro; con la escena de 86vw en una ventana
+    //     820x940 ningún punto de la ventana llega tan lejos, así que esta
+    //     sonda usa una ventana más alta (misma escena, mismo motor).
+    await ch.cmd('Emulation.setDeviceMetricsOverride', { width: 820, height: 1600, deviceScaleFactor: 1, mobile: false });
+    geo = await medirEscena();
+    await moverA(0, 1.6);
     ok(await sondear("window.zorro.estado.seguimiento === true && window.zorro.estado.zona === 'lejos'", 4000), 'lejos: el puntero lejano deja la zona lejos');
     ok(await sondear("window.zorro.estado.pose === 'sit'", 4000), 'lejos: se queda sentado');
+    await ch.cmd('Emulation.setDeviceMetricsOverride', { width: 820, height: 940, deviceScaleFactor: 1, mobile: false });
+    geo = await medirEscena();
     const yawn1 = await sondear('window.zorro.pose.bosteza > 0.5', 12000);
     const p1 = await ch.evalJs('({ pose: window.zorro.estado.pose, zona: window.zorro.estado.zona })');
     ok(yawn1 && p1.pose === 'sit', `lejos: bosteza al rato de alejarse (${yawn1 ? 'observado' : 'no observado'}, pose ${p1.pose})`);
@@ -766,7 +774,7 @@ const etapas = {
     ok(yawn2, 'lejos: vuelve a bostezar (periódico)');
 
     // 2b) MEDIO: sentado, sigue con la mirada, sin bostezo forzado.
-    await moverA(0.5, 0);
+    await moverA(0.6, 0);
     ok(await sondear("window.zorro.estado.zona === 'medio'", 4000), 'medio: el puntero a media distancia entra en medio');
     ok(await ch.evalJs("window.zorro.estado.pose === 'sit'"), 'medio: sentado');
     await sondear('window.zorro.pose.bosteza === 0', 8000);
@@ -806,18 +814,18 @@ const etapas = {
     ok(await ch.evalJs("window.zorro.estado.pose === 'stand' && window.zorro.estado.zona === 'cerca'"), 'cerca: sostiene la pose parada mientras el puntero sigue cerca');
 
     // 2d) Al alejarse se sienta; histéresis sin parpadeo de zona.
-    await moverA(0.5, 0);
+    await moverA(0.6, 0);
     ok(await sondear("window.zorro.estado.zona === 'medio'", 4000), 'se aleja a medio: vuelve a medio');
     ok(await sondear("window.zorro.estado.pose === 'sit' && window.zorro.estado.transicion === null", 20000), 'se aleja a medio: se sienta');
-    await moverA(0.33, 0);
+    await moverA(0.45, 0);
     await new Promise((ok) => setTimeout(ok, 1400));
     const h1 = await ch.evalJs('({ zona: window.zorro.estado.zona, pose: window.zorro.estado.pose })');
-    ok(h1.zona === 'medio' && h1.pose === 'sit', `histéresis: a 0.33 no entra en cerca (zona ${h1.zona}, pose ${h1.pose})`);
-    await moverA(0.25, 0);
-    ok(await sondear("window.zorro.estado.zona === 'cerca'", 4000), 'histéresis: a 0.25 sí entra en cerca');
-    await moverA(0.34, 0);
+    ok(h1.zona === 'medio' && h1.pose === 'sit', `histéresis: a 0.45 no entra en cerca (zona ${h1.zona}, pose ${h1.pose})`);
+    await moverA(0.35, 0);
+    ok(await sondear("window.zorro.estado.zona === 'cerca'", 4000), 'histéresis: a 0.35 sí entra en cerca');
+    await moverA(0.46, 0);
     await new Promise((ok) => setTimeout(ok, 1400));
-    ok(await ch.evalJs("window.zorro.estado.zona === 'cerca'"), 'histéresis: desde cerca se queda en cerca a 0.34 (no parpadea)');
+    ok(await ch.evalJs("window.zorro.estado.zona === 'cerca'"), 'histéresis: desde cerca se queda en cerca a 0.46 (no parpadea)');
 
     // 3) Máquina de zonas determinista (bucle rAF pausado + paso manual):
     //    debounce, tiempos del bostezo, histéresis, arrastre, pointerleave,
@@ -837,7 +845,7 @@ const etapas = {
       const out = {};
 
       // lejos: sin bostezo antes de ~1.2 s, bostezo a los ~1.2 s, período ~7 s
-      mover(0.6, 0.68);
+      mover(1, 1.25); // d = 1.60, lejos
       pasoN(0.9);
       out.lejosAntes = est();
       let tYawn = null, tYawn2 = null;
@@ -847,7 +855,7 @@ const etapas = {
       out.lejosTarde = est();
 
       // debounce: 0.10 s en medio no cambia la zona; 0.20 s sí
-      mover(0.5, 0);
+      mover(0.6, 0);
       pasoN(0.10);
       out.debounceCorto = est();
       pasoN(0.15);
@@ -869,18 +877,20 @@ const etapas = {
       for (let i = 0; i < 30; i++) { z.paso(0.05); if (z.estado.transicion > maxTrans) maxTrans = z.estado.transicion; }
       out.cercaMaxTrans = +maxTrans.toFixed(2);
       out.cercaFinal = est();
-      // histéresis cerca: 0.33 y 0.37 siguen en cerca; 0.42 sale a medio
-      mover(0.33, 0); pasoN(1.0); out.hCerca33 = est();
-      mover(0.37, 0); pasoN(1.0); out.hCerca37 = est();
-      mover(0.42, 0); pasoN(0.3); out.hSale42 = est();
+      // histéresis cerca (entra 0.40, sale 0.50): 0.45 y 0.49 siguen en cerca;
+      // 0.54 sale a medio
+      mover(0.45, 0); pasoN(1.0); out.hCerca45 = est();
+      mover(0.49, 0); pasoN(1.0); out.hCerca49 = est();
+      mover(0.54, 0); pasoN(0.3); out.hSale54 = est();
       pasoN(0.6); out.hSentado = est();
-      // histéresis lejos desde medio: 0.78 sigue en medio; 0.91 pasa a lejos; 0.78 sigue lejos; 0.70 vuelve a medio
-      mover(0.6, 0.5); pasoN(1.0); out.hMedio78 = est();
-      mover(0.6, 0.68); pasoN(0.3); out.hLejos91 = est();
-      mover(0.6, 0.5); pasoN(1.0); out.hLejos78 = est();
-      mover(0.5, 0.5); pasoN(0.3); out.hMedio70 = est();
+      // histéresis lejos desde medio (entra 1.45, sale 1.25): 1.38 sigue en
+      // medio; 1.55 pasa a lejos; 1.29 sigue lejos; 1.21 vuelve a medio
+      mover(0.6, 1.24); pasoN(1.0); out.hMedio138 = est();
+      mover(0.6, 1.43); pasoN(0.3); out.hLejos155 = est();
+      mover(0.6, 1.14); pasoN(1.0); out.hLejos129 = est();
+      mover(0.5, 1.1); pasoN(0.3); out.hMedio121 = est();
       // cruce breve por cerca (< debounce) no cambia la zona
-      mover(0, 0); pasoN(0.10); mover(0.5, 0); pasoN(0.6); out.cruceBreve = est();
+      mover(0, 0); pasoN(0.10); mover(0.6, 0); pasoN(0.6); out.cruceBreve = est();
       // pointerleave → lejos y se sienta
       mover(0, 0); pasoN(0.5);
       document.dispatchEvent(new PointerEvent('pointerleave'));
@@ -912,10 +922,10 @@ const etapas = {
     ok(det.cercaDebounce.zona === 'medio' && det.cercaZona.zona === 'cerca', 'cerca: entra tras el debounce');
     ok(det.cercaAnticipa.anticipa > 0.4 && det.cercaAnticipa.pose === 'sit', `cerca: anticipación (bob ${det.cercaAnticipa.anticipa}) antes de la disolución`);
     ok(det.cercaMaxTrans > 0.3 && det.cercaFinal.pose === 'stand' && det.cercaFinal.trans === null, `cerca: disolución (máx ${det.cercaMaxTrans}) y queda parado`);
-    ok(det.hCerca33.zona === 'cerca' && det.hCerca37.zona === 'cerca' && det.hCerca33.pose === 'stand', `histéresis cerca: 0.33 y 0.37 siguen en cerca (${det.hCerca33.zona}, ${det.hCerca37.zona})`);
-    ok(det.hSale42.zona === 'medio' && det.hSentado.pose === 'sit', 'histéresis cerca: a 0.42 sale a medio y se sienta');
-    ok(det.hMedio78.zona === 'medio' && det.hLejos91.zona === 'lejos', `histéresis lejos: 0.78 sigue en medio, 0.91 pasa a lejos (${det.hMedio78.zona} → ${det.hLejos91.zona})`);
-    ok(det.hLejos78.zona === 'lejos' && det.hMedio70.zona === 'medio', `histéresis lejos: desde lejos 0.78 sigue lejos, 0.70 vuelve a medio (${det.hLejos78.zona} → ${det.hMedio70.zona})`);
+    ok(det.hCerca45.zona === 'cerca' && det.hCerca49.zona === 'cerca' && det.hCerca45.pose === 'stand', `histéresis cerca: 0.45 y 0.49 siguen en cerca (${det.hCerca45.zona}, ${det.hCerca49.zona})`);
+    ok(det.hSale54.zona === 'medio' && det.hSentado.pose === 'sit', 'histéresis cerca: a 0.54 sale a medio y se sienta');
+    ok(det.hMedio138.zona === 'medio' && det.hLejos155.zona === 'lejos', `histéresis lejos: 1.38 sigue en medio, 1.55 pasa a lejos (${det.hMedio138.zona} → ${det.hLejos155.zona})`);
+    ok(det.hLejos129.zona === 'lejos' && det.hMedio121.zona === 'medio', `histéresis lejos: desde lejos 1.29 sigue lejos, 1.21 vuelve a medio (${det.hLejos129.zona} → ${det.hMedio121.zona})`);
     ok(det.cruceBreve.zona === 'medio' && det.cruceBreve.pose === 'sit', `debounce: un cruce breve por cerca no cambia la zona (${det.cruceBreve.zona})`);
     ok(det.trasLeave.zona === 'lejos' && det.trasLeaveSentado.pose === 'sit', `pointerleave → lejos y se sienta (${det.trasLeave.zona} → ${det.trasLeaveSentado.pose})`);
     ok(det.trasBlur.zona === 'lejos', `blur de la ventana → lejos (${det.trasBlur.zona})`);
@@ -924,8 +934,9 @@ const etapas = {
 
     // 4) Arrastre: congela las zonas y se resuelve al soltar.
     await ch.evalJs('window.zorro.pausar(true), 1');
-    await moverA(0.5, 0);
-    await ch.evalJs('window.zorro.paso(0.3), 1');
+    await moverA(0.6, 0);
+    // pasos de 0.05 s: el primero anota la candidata y el resto supera el debounce
+    await ch.evalJs('for (let i = 0; i < 12; i++) window.zorro.paso(0.05); 1');
     const zPre = await ch.evalJs('window.zorro.estado.zona');
     const pDrag = pt(0, 0);
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: pDrag.x, y: pDrag.y, button: 'left', buttons: 1, clickCount: 1 });

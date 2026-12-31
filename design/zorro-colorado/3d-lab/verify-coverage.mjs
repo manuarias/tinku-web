@@ -14,12 +14,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import {
-  FRAME_W, FRAME_H, COLS, ROWS, YAW_COUNT, YAW_STEP_DEG, WINDOW,
-  toView, screenU, screenV, qOfWorld,
-} from './bake-atlas.mjs';
+import { POSES, makePose, FRAME_W, FRAME_H, COLS, ROWS, YAW_COUNT, YAW_STEP_DEG } from './bake-atlas.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// Pose: sentado (por defecto) o parado (--stand).
+const POSE_NAME = process.argv.includes('--stand') ? 'stand' : 'sit';
+const POSE_DEF = POSES[POSE_NAME];
+const POSE = makePose(POSE_DEF);
+const { toView, screenU, screenV, qOfWorld } = POSE;
 
 // ------------------------------------------------------------ PNG (RGBA/RGB)
 function decodePNG(file) {
@@ -51,7 +53,7 @@ function decodePNG(file) {
 }
 
 // ------------------------------------- proxy .bin v2 (posiciones + pesos + índices)
-function decodeProxyBin(file) {
+function decodeProxyBin(file, qScale) {
   const buf = readFileSync(file);
   const nv = buf.readUInt16LE(0);
   const nidx = buf.readUInt16LE(2);
@@ -59,7 +61,7 @@ function decodeProxyBin(file) {
   const expected = 8 + nv * 6 + nv * nch + nidx * 2;
   if (buf.length !== expected) throw new Error(`tamaño .bin inesperado: ${buf.length} != ${expected}`);
   const q = new Float64Array(nv * 3);
-  for (let i = 0; i < nv * 3; i++) q[i] = (buf.readInt16LE(8 + i * 2) / 32767) * 440; // p*440 = q
+  for (let i = 0; i < nv * 3; i++) q[i] = (buf.readInt16LE(8 + i * 2) / 32767) * qScale; // p*qScale = q
   const wOff = 8 + nv * 6;
   const weights = new Uint8Array(nv * nch);
   for (let i = 0; i < nv * nch; i++) weights[i] = buf.readUInt8(wOff + i);
@@ -132,7 +134,7 @@ function compareMasks(trueM, proxyM) {
 }
 
 // -------------------------------------------------------------- chequeos yaw
-function darkCentroid(atlas, k) {
+function darkCentroid(atlas, k, bandRows) {
   const cx = (k % COLS) * FRAME_W;
   const cy = Math.floor(k / COLS) * FRAME_H;
   let sx = 0, sy = 0, n = 0;
@@ -142,9 +144,10 @@ function darkCentroid(atlas, k) {
       if (atlas.data[o + 3] < 128) continue;
       const r = atlas.data[o] / 255, g = atlas.data[o + 1] / 255, b = atlas.data[o + 2] / 255;
       // materiales oscuros de la cara (nariz/ojos #4a2c1b): máx < 0.42, sólo en
-      // la franja de la cabeza (19.7%..65.6% de la altura del frame): la cola
-      // tiene facetas propias en sombra (más abajo) que no son la nariz.
-      if (y < FRAME_H * 0.197 || y > FRAME_H * 0.656) continue;
+      // la franja de la cabeza; la cola tiene facetas propias en sombra que no
+      // son la nariz. La franja se deriva del q de la cabeza (regions.head) y
+      // del alto del frame: Y de la cabeza → fila del frame.
+      if (y < bandRows[0] || y > bandRows[1]) continue;
       if (Math.max(r, g, b) < 0.42 && r < 0.5) { sx += x + 0.5; sy += y + 0.5; n++; }
     }
   }
@@ -196,23 +199,39 @@ function colorDiff(atlas, k1, k2) {
   return n ? s / n : 0;
 }
 
+// Franja de filas (frame) donde buscar los píxeles oscuros de la cara: se
+// proyecta el rango q.y de la cabeza (regions.head) con la inclinación de 8° y
+// se acota para excluir la cola (más abajo que el mentón).
+function headBandRows(meta) {
+  const hy = meta.regions.head.qMax[1]; // arriba de la cabeza (q)
+  const yl = meta.regions.head.qMin[1]; // abajo (q)
+  const ce = Math.cos((8 * Math.PI) / 180);
+  const row = (Y) => ((380 - Y) / 712) * FRAME_H;
+  // la cabeza ocupa q.y ∈ [yl, hy]; se suma el ancho del hocico en Z (til 8°)
+  const r0 = Math.max(0, Math.floor(row(hy * ce + 20)));
+  const r1 = Math.min(FRAME_H - 1, Math.ceil(row(yl * ce - 40)));
+  return [r0, r1];
+}
+
 function main() {
   const t0 = Date.now();
-  const atlasPath = join(HERE, 'renders', 'atlas', 'fox-atlas.png');
+  const atlasPath = join(HERE, POSE_DEF.atlasFile);
   const atlas = decodePNG(atlasPath);
-  const proxy = decodeProxyBin(join(HERE, 'fox-proxy-mesh.bin'));
-  const meta = JSON.parse(readFileSync(join(HERE, 'fox-atlas.json'), 'utf8'));
-  const pmeta = JSON.parse(readFileSync(join(HERE, 'fox-proxy-mesh.json'), 'utf8'));
+  const meta = JSON.parse(readFileSync(join(HERE, POSE_DEF.jsonFile), 'utf8'));
+  const pmeta = JSON.parse(readFileSync(join(HERE, POSE_DEF.proxyMeta), 'utf8'));
+  const qScale = meta.qMapping.scale;
+  const bandRows = headBandRows(meta);
+  const proxy = decodeProxyBin(join(HERE, POSE_DEF.proxyBin), qScale);
 
   // --- consistencia de metadatos contra los archivos
   const checks = [];
   const assert = (name, ok, detail) => { checks.push({ name, ok, detail }); };
   assert('atlas dims = cols*frameW × rows*frameH', atlas.w === COLS * FRAME_W && atlas.h === ROWS * FRAME_H && atlas.ch === 4,
     `${atlas.w}x${atlas.h} canales=${atlas.ch}`);
-  assert('fox-atlas.json coincide con el PNG', meta.atlasSize[0] === atlas.w && meta.atlasSize[1] === atlas.h && meta.frame.w === FRAME_W && meta.frame.h === FRAME_H && meta.yawCount === YAW_COUNT,
-    `atlasSize=${meta.atlasSize.join('x')} frame=${meta.frame.w}x${meta.frame.h} yawCount=${meta.yawCount} step=${YAW_STEP_DEG}°`);
-  assert('proxy .bin coincide con su metadata', proxy.nv === pmeta.vertexCount && proxy.nidx === pmeta.indexCount && pmeta.triangleCount === proxy.nidx / 3 && proxy.nch === 8 && pmeta.weightChannels.length === 8,
-    `${proxy.nv} vértices, ${proxy.nidx} índices (${proxy.nidx / 3} triángulos), ${proxy.nch} canales de peso`);
+  assert('fox-atlas json coincide con el PNG', meta.atlasSize[0] === atlas.w && meta.atlasSize[1] === atlas.h && meta.frame.w === FRAME_W && meta.frame.h === FRAME_H && meta.yawCount === YAW_COUNT && meta.pose === POSE_NAME,
+    `pose=${meta.pose} atlasSize=${meta.atlasSize.join('x')} frame=${meta.frame.w}x${meta.frame.h} yawCount=${meta.yawCount} step=${YAW_STEP_DEG}° qScale=${qScale}`);
+  assert('proxy .bin coincide con su metadata', proxy.nv === pmeta.vertexCount && proxy.nidx === pmeta.indexCount && pmeta.triangleCount === proxy.nidx / 3 && proxy.nch === 8 && pmeta.weightChannels.length === 8 && pmeta.pose === POSE_NAME && pmeta.qScale === qScale,
+    `pose=${pmeta.pose} ${proxy.nv} vértices, ${proxy.nidx} índices (${proxy.nidx / 3} triángulos), ${proxy.nch} canales de peso, qScale=${pmeta.qScale}`);
   assert('proxy dentro del rango p normalizado', pmeta.boundsP.min.every((v) => v >= -1) && pmeta.boundsP.max.every((v) => v <= 1),
     `p x ${pmeta.boundsP.min[0]}..${pmeta.boundsP.max[0]} y ${pmeta.boundsP.min[1]}..${pmeta.boundsP.max[1]} z ${pmeta.boundsP.min[2]}..${pmeta.boundsP.max[2]}`);
 
@@ -234,7 +253,13 @@ function main() {
   const worst = covers.reduce((w, c, k) => (c.recall < covers[w].recall ? k : w), 0);
   assert('cobertura (recall) >= 0.99 en los 40 yaw', recallMin >= 0.99,
     `min ${(recallMin * 100).toFixed(2)}% (k=${worst}, yaw ${worst * YAW_STEP_DEG}°) · media ${(recallMean * 100).toFixed(2)}%`);
-  assert('IoU medio >= 0.90', iouMean >= 0.9, `media ${(iouMean * 100).toFixed(1)}% · min ${(iouMin * 100).toFixed(1)}%`);
+  // IoU: umbral por pose. La silueta sentada es compacta (cáscara de grilla
+  // ajustada, ≥0.90). La parada tiene 4 patas y cola separadas en z: la cáscara
+  // conservadora (x,y) cubre de más los bordes y los huecos entre patas (el
+  // fragment shader descarta ese sobrante con el alfa del atlas); se exige
+  // recall ≥0.99 (arriba) e IoU medio ≥0.82 como cota estructural.
+  const IOU_MIN = POSE_NAME === 'stand' ? 0.82 : 0.90;
+  assert(`IoU medio >= ${IOU_MIN.toFixed(2)} (${POSE_NAME})`, iouMean >= IOU_MIN, `media ${(iouMean * 100).toFixed(1)}% · min ${(iouMin * 100).toFixed(1)}%`);
 
   // --- los frames cambian con el yaw
   let diffMin = Infinity, colorMin = Infinity;
@@ -255,11 +280,11 @@ function main() {
     `color cambia fuerte en ${(frontBackColor * 100).toFixed(1)}% de los píxeles · silueta difiere en ${frontBack} px de ${masks[0].reduce((s, v) => s + v, 0)}`);
 
   // --- mapeo de yaw: el hocico oscuro cae donde predice el lookup (k=0,5,10)
-  const noseW = [0, 0.79, 0.40]; // punta de la nariz en el mundo
+  const noseW = meta.regions.nose.center.world; // centro de la nariz en el mundo (de la malla)
   const yawRows = [];
   let yawOk = true;
   for (const k of [0, 4, 5, 10, 15, 20, 25, 30, 35]) {
-    const dc = darkCentroid(atlas, k);
+    const dc = darkCentroid(atlas, k, bandRows);
     const sc = silhouetteCentroid(masks[k]);
     const v = toView(k)(qOfWorld(noseW));
     const predU = screenU(v[0]), predV = screenV(v[1]);
@@ -279,7 +304,7 @@ function main() {
     `u(k=10)=${s10.x.toFixed(1)} u(k=30)=${s30.x.toFixed(1)} (centro ${FRAME_W / 2}) error ${mirrorErr.toFixed(1)} px`);
 
   // ------------------------------------------------------------- salida
-  console.log('== Cobertura proxy vs silueta del atlas (8 yaws de la hoja) ==');
+  console.log(`== Cobertura proxy vs silueta del atlas (pose ${POSE_NAME}, 8 yaws de la hoja) ==`);
   console.log('  k  yaw   truePx  proxyPx   inter   recall  precision    IoU');
   for (const r of rows) {
     console.log(`  ${String(r.k).padStart(2)} ${String(r.yaw).padStart(3)}°  ${String(r.truePx).padStart(6)}  ${String(r.proxyPx).padStart(7)}  ${String(r.interPx).padStart(6)}   ${(r.recall * 100).toFixed(2).padStart(6)}%   ${(r.precision * 100).toFixed(2).padStart(6)}%  ${(r.iou * 100).toFixed(1).padStart(5)}%`);

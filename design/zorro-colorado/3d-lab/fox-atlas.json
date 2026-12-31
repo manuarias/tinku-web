@@ -1,5 +1,6 @@
 {
-  "format": "fox-atlas v1",
+  "format": "fox-atlas v2",
+  "pose": "sit",
   "atlas": "renders/atlas/fox-atlas.png",
   "strip": "renders/atlas/strip.png",
   "frame": {
@@ -24,7 +25,7 @@
     "formula": "t = -k*2π/40; X = q.x*cos t + q.z*sin t; Z = -q.x*sin t + q.z*cos t; Y = q.y*cos(8°) - Z*sin(8°)",
     "uvPx": "u = (X + 420)/840 * frameW ; v = (380 - Y)/712 * frameH  (v hacia abajo, origen del frame arriba-izquierda)",
     "frameCell": "cx = mod(k, 8) * frameW ; cy = floor(k / 8) * frameH",
-    "atlasUv": "atlasUV = (cx + u) / atlasW ; (cy + v) / atlasH  (con NEAREST, como el collie)",
+    "atlasUv": "atlasUV = (cx + u) / atlasW ; (cy + v) / atlasH  (LINEAR)",
     "note": "el mismo signo de giro que el shader del collie: con giro=0 el fragment shader muestrea k=0 (frente)"
   },
   "window": {
@@ -35,11 +36,15 @@
   },
   "qMapping": {
     "scale": 440,
-    "yOffsetQ": -265.98,
-    "formula": "q = p * 440",
+    "offset": [
+      0,
+      0.6045,
+      0
+    ],
+    "formula": "q = (world - [0, 0.6045, 0]) * 440",
     "pToWorld": "world = p + [0, 0.6045, 0]   (p es el atributo `p` de la malla proxy)",
-    "worldToQ": "q = world * 440 + [0, -265.98, 0]",
     "worldToP": "p = world - [0, 0.6045, 0]",
+    "worldToQ": "q = (world - [0, 0.6045, 0]) * 440",
     "reason": "el zorro mide 1.318 de alto (580 en q): el corrimiento vertical lo centra en la ventana de 712 (y ∈ [-332, 380]) del lookup"
   },
   "proxy": {
@@ -58,6 +63,127 @@
       "thresholdDeg": 16
     },
     "lighting": "cámara-relativa: luces de render.mjs (KEY/FILL/BOUNCE) rotadas con la vista en cada frame"
+  },
+  "rig": {
+    "qScale": 440,
+    "frame": {
+      "w": 720,
+      "h": 610
+    },
+    "jaw": {
+      "hingeQ": [
+        60.588,
+        81.4
+      ],
+      "maxAngleRad": 0.56
+    },
+    "earPivotQ": {
+      "x": 60.016,
+      "y": 171.996
+    },
+    "headPivotQ": {
+      "xy": [
+        0,
+        30.008
+      ],
+      "yz": [
+        30.008,
+        9.988
+      ],
+      "xz": [
+        0,
+        9.988
+      ]
+    },
+    "pawRaise": {
+      "pivotYz": [
+        -185.02,
+        74.8
+      ],
+      "falloffY": [
+        -204.82,
+        -150.26
+      ],
+      "rotRad": 0.5,
+      "dx": 85,
+      "dy": 35,
+      "sideDx": -6
+    },
+    "tail": {
+      "pivotQ": [
+        13.2,
+        -93.28
+      ],
+      "waveAxis": [
+        1,
+        1
+      ],
+      "waveK": 0.016,
+      "bobY": 4
+    },
+    "shakePivotQ": [
+      0,
+      -139.964
+    ],
+    "breath": {
+      "torsoUpQ": [
+        -249.964,
+        -59.972
+      ],
+      "frontQ": [
+        -39.996,
+        60.016
+      ],
+      "liftTorso": 3,
+      "liftHead": 1.2,
+      "pushTorso": 2.5
+    },
+    "mouth": {
+      "bandQ": {
+        "xAbs": [
+          73.92,
+          84.04
+        ],
+        "yMin": [
+          56.1,
+          59.62
+        ],
+        "yMax": [
+          69.3,
+          73.7
+        ],
+        "zMin": [
+          69.96,
+          88
+        ]
+      },
+      "tongueQ": [
+        64.02,
+        67.98
+      ]
+    },
+    "blink": {
+      "eyesQ": [
+        [
+          62.435,
+          107.599,
+          108.204
+        ],
+        [
+          -62.435,
+          107.599,
+          108.204
+        ]
+      ],
+      "furShift": 0.62,
+      "furLiftQ": 13,
+      "rx2": 289,
+      "ry2": 324,
+      "lidHalf": 15,
+      "lidCurve": 0.008,
+      "lidOff": -2,
+      "lidThick": 2.1
+    }
   },
   "frames": [
     {
@@ -262,10 +388,10 @@
     }
   ],
   "regions": {
-    "note": "Coordenadas en espacio q (= world*440 + [0,-265.98,0]). Para el shader de gestos tipo collie: usar q para las regiones (cabeza, orejas, patas, cola) tal cual.",
+    "note": "Coordenadas en espacio q (q = (world - [0, 0.6045, 0]) * 440). Para el shader de gestos: usar q y el bloque rig.",
     "groundY": -265.98,
     "topEarTipY": 313.94,
-    "neckY": 28.82,
+    "neckY": null,
     "head": {
       "worldMin": [
         -0.385,
@@ -349,13 +475,6 @@
           65.252,
           148.31
         ]
-      },
-      "mouthBandQ": {
-        "xAbs": 80,
-        "yMin": 58,
-        "yMax": 74,
-        "zMin": 80,
-        "note": "franja en q (sobre la costura de caras con peso jaw mixto) que pinta el interior de la boca cuando bosteza > 0"
       }
     },
     "headCenter": {
@@ -372,7 +491,6 @@
     },
     "earLineY": {
       "baseY": 143.22,
-      "topY": 204.82,
       "tipY": 313.94
     },
     "ears": {
@@ -529,8 +647,55 @@
         ]
       }
     },
+    "hindLegs": {
+      "left": {
+        "worldMin": [
+          -0.277,
+          0,
+          0.09
+        ],
+        "worldMax": [
+          -0.167,
+          0.058,
+          0.262
+        ],
+        "qMin": [
+          -121.88,
+          -265.98,
+          39.6
+        ],
+        "qMax": [
+          -73.48,
+          -240.46,
+          115.28
+        ]
+      },
+      "right": {
+        "worldMin": [
+          0.167,
+          0,
+          0.09
+        ],
+        "worldMax": [
+          0.277,
+          0.058,
+          0.262
+        ],
+        "qMin": [
+          73.48,
+          -265.98,
+          39.6
+        ],
+        "qMax": [
+          121.88,
+          -240.46,
+          115.28
+        ]
+      }
+    },
+    "neck": null,
     "tail": {
-      "note": "cola continua (tubo hexagonal): raíz fina en el lomo bajo que crece rodeando la cadera hasta la punta bushy blanca al lado de la pata delantera",
+      "note": "cola continua (tubo hexagonal): raíz fina que engrosa hasta la punta bushy blanca",
       "pathWorld": [
         [
           0.03,

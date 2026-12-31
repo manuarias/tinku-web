@@ -572,6 +572,20 @@ export const FOX = {
   paletteHex: PALETTE_HEX,
   materials: Object.fromEntries(Object.entries(PALETTE_HEX).map(([k, v]) => [k, hexToRgb01(v)])),
   parts,
+  // Datos de la cola y la mandíbula (mundo) para regiones del rig/atlas.
+  jaw: {
+    hingeWorld: [0, JAW.hingeY + HEAD_OFF[1], JAW.hingeZ + HEAD_OFF[2]],
+    lipY: JAW.lipY + HEAD_OFF[1],
+    parts: ['jaw', 'tongue'],
+    maxAngleRad: 0.56,
+  },
+  tail: {
+    pathWorld: TAIL_PATH,
+    radiiWorld: TAIL_RADII,
+    tipWorld: TAIL_TIP,
+    bushyCenterWorld: TAIL_PATH[TAIL_PATH.length - 2],
+    bushyRadiusWorld: TAIL_RADII[TAIL_RADII.length - 2],
+  },
   stats: {
     vertices: V.length,
     triangles: T.length,

@@ -1,5 +1,6 @@
 {
   "format": "fox-proxy-mesh v2",
+  "pose": "sit",
   "bin": "fox-proxy-mesh.bin",
   "layout": {
     "header": "u16 vertexCount, u16 indexCount, u16 weightChannels (8), u16 reserved (little-endian)",
@@ -19,6 +20,44 @@
     "tail"
   ],
   "weightNote": "pesos por vértice = 1 - (dist_canal - dist_min)/blend contra las piezas reales de fox-mesh.mjs; la cola (canal tail) no comparte vértice con torso/cadera",
+  "channelParts": {
+    "head": [
+      "head",
+      "nose",
+      "eye-left",
+      "eye-right",
+      "mouth",
+      "jaw",
+      "tongue",
+      "ear-left",
+      "ear-right"
+    ],
+    "jaw": [
+      "jaw",
+      "tongue"
+    ],
+    "earL": [
+      "ear-left"
+    ],
+    "earR": [
+      "ear-right"
+    ],
+    "legL": [
+      "leg-left"
+    ],
+    "legR": [
+      "leg-right"
+    ],
+    "torso": [
+      "body",
+      "bib",
+      "hind-left",
+      "hind-right"
+    ],
+    "tail": [
+      "tail"
+    ]
+  },
   "weightBlend": 0.012,
   "weightCounts": {
     "head": 1174,
@@ -37,7 +76,7 @@
   "qScale": 440,
   "worldToP": "p = world - [0, 0.6045, 0]",
   "pToWorld": "world = p + [0, 0.6045, 0]",
-  "worldToQ": "q = world * 440 + [0, -265.98, 0] = p * 440",
+  "worldToQ": "q = (world - [0, 0.6045, 0]) * 440 = p * 440",
   "boundsP": {
     "min": [
       -0.385,
@@ -69,6 +108,8 @@
     "includedCells": 1253,
     "activeNodes": 1375,
     "rimEdges": 242,
+    "layers": 1,
+    "extraCells": 0,
     "weights": 8,
     "zPadFront": 0.006,
     "zPadBack": 0.006,

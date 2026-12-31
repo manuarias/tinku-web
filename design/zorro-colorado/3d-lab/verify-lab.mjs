@@ -1,5 +1,5 @@
 // Verificación del lab del zorro (T5) en Chrome headless por CDP.
-// Uso: node design/zorro-colorado/3d-lab/verify-lab.mjs s1|s2|s3|s4
+// Uso: node design/zorro-colorado/3d-lab/verify-lab.mjs s1|s2|s3|s4|s5
 // Guarda capturas en design/zorro-colorado/3d-lab/verify/.
 
 import { servir, lanzarChrome } from './verify-lib.mjs';
@@ -24,15 +24,16 @@ const media = (rm) => ch.cmd('Emulation.setEmulatedMedia', {
 // Compara el lienzo (puesto en el yaw del frame k) contra el frame k del atlas:
 // el motor muestrea el atlas en el mismo espacio que proyecta la malla, así que
 // en un yaw entero la silueta y el color deben coincidir texel a texel.
-const compararFrame = (k) => ch.evalJs(`(async () => {
+const compararFrame = (k, pose = 'sit') => ch.evalJs(`(async () => {
   const STEP = Math.PI * 2 / 40;
+  window.zorro.setPose('${pose}');
   window.zorro.fijar({ giro: -${k} * STEP });
   const c = document.getElementById('lienzo');
   const gl = c.getContext('webgl');
   const lado = c.width;
   const px = new Uint8Array(lado * lado * 4);
   gl.readPixels(0, 0, lado, lado, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  const bmp = await createImageBitmap(await (await fetch('./renders/atlas/fox-atlas.png')).blob());
+  const bmp = await createImageBitmap(await (await fetch('./renders/atlas/${pose === 'stand' ? 'fox-atlas-stand' : 'fox-atlas'}.png')).blob());
   const oc = new OffscreenCanvas(bmp.width, bmp.height);
   const octx = oc.getContext('2d');
   octx.drawImage(bmp, 0, 0);
@@ -132,7 +133,12 @@ const etapas = {
     // movimiento (si cae después, el rig la anula a propósito): se inyecta
     // velocidad y se comprueba que el giro sigue y decae.
     await ch.evalJs('window.zorro.estado.vel = 6, 1');
-    await new Promise((ok) => setTimeout(ok, 250));
+    // En headless el bucle rAF puede ir lento: se espera a que el giro avance
+    // (antes 250 ms fijos) con un plazo amplio, sin cambiar el umbral.
+    for (let i = 0; i < 40; i++) {
+      await new Promise((ok) => setTimeout(ok, 50));
+      if (await ch.evalJs(`window.zorro.estado.giro > ${gSuelto} + 0.3`)) break;
+    }
     const gDespues = await ch.evalJs('({ giro: window.zorro.estado.giro, vel: window.zorro.estado.vel, inclina: window.zorro.estado.inclina, base: 8 * Math.PI / 180 })');
     ok(gDespues.giro > gSuelto + 0.3 && gDespues.vel < 6, `inercia: el giro sigue y decae (${gSuelto.toFixed(3)} → ${gDespues.giro.toFixed(3)} rad, vel ${velArrastre.toFixed(2)} → ${gDespues.vel.toFixed(2)})`);
     const K = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
@@ -372,30 +378,34 @@ const etapas = {
     const rect = await ch.evalJs(`(() => { const b = document.getElementById('escena').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', buttons: 1, clickCount: 1 });
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rect.x, y: rect.y, button: 'left', buttons: 0, clickCount: 1 });
-    await new Promise((ok) => setTimeout(ok, 260));
+    // El bucle rAF de headless varía con la carga: se sondea con plazo en vez
+    // de esperar tiempos fijos (mismos umbrales).
+    const sondear = async (expr, ms) => {
+      const fin = Date.now() + ms;
+      while (Date.now() < fin) { if (await ch.evalJs(expr)) return true; await new Promise((ok) => setTimeout(ok, 40)); }
+      return false;
+    };
+    await sondear('window.zorro.pose.bosteza > 0.35', 4000);
     const bost1 = await ch.evalJs('({ bosteza: window.zorro.pose.bosteza, parpado: window.zorro.pose.parpado })');
-    ok(bost1.bosteza > 0.35, `clic: bosteza (apertura ${bost1.bosteza.toFixed(2)} a los 260 ms)`);
-    await new Promise((ok) => setTimeout(ok, 420));
+    ok(bost1.bosteza > 0.35, `clic: bosteza (apertura ${bost1.bosteza.toFixed(2)} tras el clic)`);
+    await sondear('window.zorro.pose.bosteza > 0.85', 4000);
     const bost2 = await ch.evalJs('({ bosteza: window.zorro.pose.bosteza, parpado: window.zorro.pose.parpado })');
     ok(bost2.bosteza > 0.85, `bostezo: sostiene la boca abierta (${bost2.bosteza.toFixed(2)})`);
     ok(bost2.parpado > 0.5, `bostezo: entrecierra los ojos (parpado ${bost2.parpado.toFixed(2)})`);
     await ch.captura('s3-bosteza');
-    await new Promise((ok) => setTimeout(ok, 800));
-    ok(await ch.evalJs('window.zorro.pose.bosteza === 0'), 'bostezo: cierra la boca (bosteza = 0)');
+    ok(await sondear('window.zorro.pose.bosteza === 0', 8000), 'bostezo: cierra la boca (bosteza = 0)');
     await ch.evalJs(`document.getElementById('escena').focus(), 1`);
     await ch.cmd('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
     await ch.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-    await new Promise((ok) => setTimeout(ok, 260));
-    ok(await ch.evalJs('window.zorro.pose.bosteza > 0.35'), 'Enter: bosteza');
-    await new Promise((ok) => setTimeout(ok, 1400));
-    ok(await ch.evalJs('window.zorro.pose.bosteza === 0'), 'Enter: el bostezo se cierra solo');
+    ok(await sondear('window.zorro.pose.bosteza > 0.35', 4000), 'Enter: bosteza');
+    ok(await sondear('window.zorro.pose.bosteza === 0', 8000), 'Enter: el bostezo se cierra solo');
 
     // Mirada al puntero: a la derecha el yaw de cabeza va a positivo.
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x + 260, y: rect.y - 200 });
-    await new Promise((ok) => setTimeout(ok, 500));
+    await sondear('window.zorro.pose.cabeza[0] > 0.3 && window.zorro.pose.cabeza[1] > 0.1', 4000);
     const der = await ch.evalJs('window.zorro.pose.cabeza.slice()');
     await ch.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x - 260, y: rect.y + 120 });
-    await new Promise((ok) => setTimeout(ok, 500));
+    await sondear('window.zorro.pose.cabeza[0] < -0.3 && window.zorro.pose.cabeza[1] < -0.1', 4000);
     const izq = await ch.evalJs('window.zorro.pose.cabeza.slice()');
     ok(der[0] > 0.3, `mira al puntero a la derecha (yaw ${der[0].toFixed(2)}, pitch ${der[1].toFixed(2)})`);
     ok(izq[0] < -0.3, `mira al puntero a la izquierda (yaw ${izq[0].toFixed(2)}, pitch ${izq[1].toFixed(2)})`);
@@ -404,7 +414,7 @@ const etapas = {
 
     // Parpadeo automático: en algunos segundos el párpado llega a cerrarse.
     let visto = false;
-    for (let i = 0; i < 240 && !visto; i++) {
+    for (let i = 0; i < 600 && !visto; i++) {
       await new Promise((ok) => setTimeout(ok, 25));
       visto = await ch.evalJs('window.zorro.pose.parpado > 0.5');
     }
@@ -416,8 +426,11 @@ const etapas = {
     await abrirLab();
     // 1) La animación corre en reposo: dos lecturas separadas difieren.
     const f1 = await ch.evalJs('window.zorro.resumen().firma');
-    await new Promise((ok) => setTimeout(ok, 450));
-    const f2 = await ch.evalJs('window.zorro.resumen().firma');
+    let f2 = f1;
+    for (let i = 0; i < 40 && f2 === f1; i++) {
+      await new Promise((ok) => setTimeout(ok, 100));
+      f2 = await ch.evalJs('window.zorro.resumen().firma');
+    }
     ok(f1 !== f2, `en reposo la animación corre (firma ${f1} → ${f2})`);
 
     // 2) Recorrido del ciclo de gestos: cada gesto se observa y se captura.
@@ -431,13 +444,17 @@ const etapas = {
       menea: (p) => p.cola > 0.17,
       nada: (p) => p.cola < 0.11 && Math.abs(p.yaw) < 0.18 && p.pata < 0.05,
       oreja: (p) => Math.abs(p.oreja) > 0.08,
+      pararse: (p) => p.trans !== null || p.pose === 'stand',
     };
     const vistos = {};
-    const fin = Date.now() + 36000;
+    // El ciclo de gestos creció con 'pararse' (~9.6 s) y en headless el bucle
+    // rAF puede ir a la mitad: se amplía el plazo de 36 s a 75 s.
+    const fin = Date.now() + 75000;
     while (Date.now() < fin && !Object.keys(metas).every((k) => vistos[k])) {
       const p = await ch.evalJs(`(() => { const z = window.zorro; return {
         pata: z.pose.pata, parpado: z.pose.parpado, sacude: z.pose.sacude, yaw: z.pose.cabeza[0],
-        roll: z.pose.cabeza[2], bosteza: z.pose.bosteza, cola: z.pose.cola[0], oreja: z.pose.oreja }; })()`);
+        roll: z.pose.cabeza[2], bosteza: z.pose.bosteza, cola: z.pose.cola[0], oreja: z.pose.oreja,
+        pose: z.estado.pose, trans: z.estado.transicion }; })()`);
       for (const [k, cond] of Object.entries(metas)) {
         if (vistos[k] === undefined && cond(p)) {
           vistos[k] = k === 'parpadeo' ? 'ver s3-parpadeo-cerrado' : await ch.captura('s4-' + k);
@@ -491,6 +508,211 @@ const etapas = {
     ok(rc.cobertura > 3000 && rc.borde === 0, `el zorro se dibuja entero en el panel corto (${rc.cobertura} px, borde=${rc.borde})`);
     log.push('captura ' + (await ch.captura('s4-panel-corto')));
     await ch.cmd('Emulation.setDeviceMetricsOverride', { width: 820, height: 940, deviceScaleFactor: 1, mobile: false });
+  },
+
+  async s5() {
+    // Pose parada (T9b): atlas y proxy propios, encuadre alineado con el
+    // sentado, gestos en la pose parada y transición disuelta con 'pararse'.
+    await media(true);
+    await abrirLab();
+
+    // 1) Yaws enteros contra el atlas parado.
+    for (const [deg, k] of [[0, 0], [90, 30], [180, 20], [250, 12]]) {
+      const cmp = await compararFrame(k, 'stand');
+      const pct = ((cmp.coincide / cmp.opacos) * 100).toFixed(2);
+      ok(cmp.coincide / cmp.opacos > 0.985, `parado yaw ${deg}° (frame k=${k}) coincide con su atlas: ${pct}% (${cmp.coincide}/${cmp.opacos}, difColor=${cmp.colorDif}, soloCanvas=${cmp.soloCanvas}, soloAtlas=${cmp.soloAtlas})`);
+      const r = await ch.evalJs('window.zorro.resumen()');
+      ok(r.borde === 0, `parado yaw ${deg}° sin recorte del proxy (borde=${r.borde})`);
+      log.push('captura ' + (await ch.captura(`s5-stand-yaw-${String(deg).padStart(3, '0')}`)));
+    }
+
+    // 2) Encuadre: pies a la misma altura, silueta centrada y tamaño comparable.
+    const enc = await ch.evalJs(`(() => {
+      const c = document.getElementById('lienzo'); const gl = c.getContext('webgl'); const k = c.width / 360;
+      const caja = (pose) => {
+        window.zorro.setPose(pose); window.zorro.fijar({ giro: 0 });
+        window.zorro.fijarPose({ bosteza: 0, parpado: 0, pata: 0, cola: [0, 0], oreja: 0, sacude: 0, respira: 0, cabeza: [0, 0, 0], anticipa: 0 });
+        const a = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, a);
+        let mnx = 999, mxx = -1, mny = 999, mxy = -1, n = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if (a[i + 3] < 128) continue;
+          const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+          n++; mnx = Math.min(mnx, col); mxx = Math.max(mxx, col); mny = Math.min(mny, row); mxy = Math.max(mxy, row);
+        }
+        return { n, x: [mnx, mxx], y: [mny, mxy] };
+      };
+      return { sit: caja('sit'), stand: caja('stand') };
+    })()`);
+    const cxSit = (enc.sit.x[0] + enc.sit.x[1]) / 2, cxStand = (enc.stand.x[0] + enc.stand.x[1]) / 2;
+    ok(Math.abs(enc.stand.y[1] - enc.sit.y[1]) <= 6, `pies al mismo nivel (sentado ${enc.sit.y[1].toFixed(0)} vs parado ${enc.stand.y[1].toFixed(0)} en 360)`);
+    ok(Math.abs(cxStand - 180) <= 12, `silueta parada centrada (centro x ${cxStand.toFixed(1)} vs 180)`);
+    ok(Math.abs(cxSit - cxStand) <= 20, `centros horizontales alineados (sentado ${cxSit.toFixed(1)}, parado ${cxStand.toFixed(1)})`);
+    ok(enc.stand.n / enc.sit.n > 0.55 && enc.stand.n / enc.sit.n < 1.15, `tamaño en pantalla comparable (área parado/sentado ${(enc.stand.n / enc.sit.n).toFixed(2)})`);
+
+    // 3) Disolución sentado ↔ parado: tramada por píxel, sin huecos ni recorte.
+    const dis = await ch.evalJs(`(() => {
+      const c = document.getElementById('lienzo'); const gl = c.getContext('webgl');
+      const leer = () => { const a = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+      const quieta = (pose) => {
+        window.zorro.setPose(pose); window.zorro.fijar({ giro: 0 });
+        window.zorro.fijarPose({ bosteza: 0, parpado: 0, pata: 0, cola: [0, 0], oreja: 0, sacude: 0, respira: 0, cabeza: [0, 0, 0], anticipa: 0 });
+        return leer();
+      };
+      const a = quieta('sit'), b = quieta('stand');
+      let opA = 0, opB = 0, union = 0;
+      for (let i = 3; i < a.length; i += 4) {
+        const ao = a[i] > 127, bo = b[i] > 127;
+        if (ao) opA++; if (bo) opB++; if (ao || bo) union++;
+      }
+      const analizar = (t) => {
+        window.zorro.setPose('sit'); window.zorro.setTrans('sit', 'stand', t);
+        const m = leer();
+        let difA = 0, difUnion = 0, opacos = 0, ajenos = 0, bOp = 0, bIgual = 0, aSolo = 0, aSoloIgual = 0, borde = 0;
+        for (let i = 0; i < m.length; i += 4) {
+          const p = i / 4, col = p % c.width, row = Math.floor(p / c.width);
+          const mo = m[i + 3] > 127, ao = a[i + 3] > 127, bo = b[i + 3] > 127;
+          const ec = (x) => m[i] === x[i] && m[i + 1] === x[i + 1] && m[i + 2] === x[i + 2] && m[i + 3] === x[i + 3];
+          if (mo) { opacos++; if (col === 0 || row === 0 || col === c.width - 1 || row === c.height - 1) borde++; }
+          if (!ec(a)) difA++;
+          if (bo) { bOp++; if (ec(b)) bIgual++; if (!mo || !ec(b)) difUnion++; }
+          else if (ao) { aSolo++; if (ec(a)) aSoloIgual++; if (!mo || !ec(a)) difUnion++; }
+          else if (mo) ajenos++;
+        }
+        return { difA, difUnion, opacos, ajenos, bOp, bIgual, aSolo, aSoloIgual, borde };
+      };
+      return { t0: analizar(0), tm: analizar(0.5), t1: analizar(1), opA, opB, union };
+    })()`);
+    ok(dis.t0.difA === 0, `disolución t=0 es exactamente la pose sentada (${dis.t0.difA} px distintos, ${dis.opA} opacos)`);
+    ok(dis.t1.difUnion === 0 && dis.t1.ajenos === 0, `disolución t=1 es exactamente la pose parada donde tapa y la sentada donde no (${dis.t1.difUnion} px distintos)`);
+    const mix = dis.tm.bIgual / Math.max(1, dis.tm.bOp);
+    ok(mix > 0.42 && mix < 0.58, `disolución t=0.5 mezcla tramada (~mitad de la parada: ${(mix * 100).toFixed(1)}%, ${dis.tm.bIgual}/${dis.tm.bOp} px)`);
+    ok(dis.tm.ajenos === 0, `disolución t=0.5 sin píxeles ajenos a las dos poses (${dis.tm.ajenos})`);
+    // La pose de origen se dibuja entera: su silueta nunca se abre; la de destino
+    // asoma de a poco (los píxeles que sólo tapa la parada aparecen con el dither).
+    ok(dis.tm.opacos >= dis.opA && dis.tm.opacos < dis.union, `disolución sin huecos en la pose de origen (${dis.tm.opacos} px opacos ≥ ${dis.opA}; unión ${dis.union})`);
+    ok(dis.tm.aSoloIgual === dis.tm.aSolo && dis.tm.aSolo > 1000, `disolución: donde sólo llega la sentada se ve la sentada (${dis.tm.aSoloIgual}/${dis.tm.aSolo})`);
+    ok(dis.tm.borde === 0 && dis.t0.borde === 0 && dis.t1.borde === 0, 'disolución sin recorte en el borde del lienzo');
+    await ch.evalJs(`window.zorro.setPose('sit'), window.zorro.setTrans('sit', 'stand', 0.5), 1`);
+    log.push('captura ' + (await ch.captura('s5-stand-disolucion')));
+
+    // 4) Gestos en la pose parada (pose fija, movimiento reducido).
+    const gestos = await ch.evalJs(`(() => {
+      const c = document.getElementById('lienzo'); const gl = c.getContext('webgl'); const k = c.width / 360;
+      window.zorro.setPose('stand'); window.zorro.fijar({ giro: 0 });
+      const reset = () => window.zorro.fijarPose({ bosteza: 0, parpado: 0, pata: 0, cola: [0, 0], oreja: 0, sacude: 0, respira: 0, cabeza: [0, 0, 0], anticipa: 0 });
+      const leer = () => { window.zorro.fijar({}); const a = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+      const bboxDif = (a, b, cond = () => true) => {
+        let n = 0, mnx = 999, mxx = -1, mny = 999, mxy = -1;
+        for (let i = 0; i < a.length; i += 4) {
+          if (a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2] && a[i + 3] === b[i + 3]) continue;
+          const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+          if (!cond(col, row)) continue;
+          n++; mnx = Math.min(mnx, col); mxx = Math.max(mxx, col); mny = Math.min(mny, row); mxy = Math.max(mxy, row);
+        }
+        return { n, x: [mnx, mxx], y: [mny, mxy] };
+      };
+      const enOjo = (col, row) => col >= 140 && col <= 220 && row >= 155 && row <= 190;
+      const enBoca = (col, row) => col >= 140 && col <= 220 && row >= 155 && row <= 215;
+      const contar = (a) => {
+        let rosa = 0, vino = 0, oscuros = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if (a[i + 3] < 128) continue;
+          const p = i / 4, col = (p % c.width) / k, row = (c.height - 1 - Math.floor(p / c.width)) / k;
+          if (!enBoca(col, row)) continue;
+          const r = a[i], g = a[i + 1], b = a[i + 2];
+          if (r > 165 && g > 70 && g < 150 && b > 70 && b < 150 && r - g > 50 && Math.abs(g - b) < 35) rosa++;
+          if (r >= 30 && r <= 58 && g < 34 && b < 30) vino++;
+          if (r < 110 && g < 90) oscuros++;
+        }
+        return { rosa, vino, oscuros };
+      };
+      const out = {};
+      reset(); const base = leer();
+      // bostezo
+      out.bocaCerrada = contar(base);
+      window.zorro.fijarPose({ bosteza: 1 });
+      const abierta = leer();
+      out.bocaAbierta = contar(abierta);
+      out.bocaDif = bboxDif(base, abierta, enBoca).n;
+      reset();
+      // parpadeo
+      window.zorro.fijarPose({ parpado: 1 });
+      const cerrado = leer();
+      out.parpadeo = bboxDif(base, cerrado);
+      out.parpadeoFuera = bboxDif(base, cerrado, (col, row) => !enOjo(col, row)).n;
+      out.oscurosAntes = contar(base).oscuros; out.oscurosDespues = contar(cerrado).oscuros;
+      reset();
+      // orejas
+      window.zorro.fijarPose({ oreja: 0.2 });
+      out.oreja = bboxDif(base, leer());
+      reset();
+      // pata delantera izquierda
+      window.zorro.fijarPose({ pata: 1 });
+      out.pata = bboxDif(base, leer());
+      reset();
+      // cola: sólo la cola (a la derecha en yaw 0), 0 px en el cuerpo/grupa
+      window.zorro.fijarPose({ cola: [0.26, 1] });
+      const wag = leer();
+      out.cola = bboxDif(base, wag);
+      out.colaCuerpo = bboxDif(base, wag, (col, row) => col >= 120 && col <= 200).n;
+      reset();
+      // anticipación (bob para pararse): sube el cuerpo/cabeza
+      window.zorro.fijarPose({ anticipa: 1 });
+      const ant = leer();
+      out.anticipa = bboxDif(base, ant).n;
+      const alto = (a) => { let mn = 999; for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 128) continue; const p = i / 4, row = (c.height - 1 - Math.floor(p / c.width)) / k; mn = Math.min(mn, row); } return mn; };
+      out.altoBase = alto(base); out.altoAnticipa = alto(ant);
+      reset();
+      return out;
+    })()`);
+    ok(gestos.bocaCerrada.rosa === 0, `parado boca cerrada: sin lengua (${gestos.bocaCerrada.rosa} px rosa, ${gestos.bocaCerrada.vino} vino)`);
+    ok(gestos.bocaAbierta.rosa > 60, `parado bostezo: aparece la lengua rosa (${gestos.bocaAbierta.rosa} px)`);
+    ok(gestos.bocaAbierta.vino - gestos.bocaCerrada.vino > 400, `parado bostezo: aparece el interior de la boca (vino ${gestos.bocaCerrada.vino} → ${gestos.bocaAbierta.vino} px)`);
+    ok(gestos.bocaDif > 400, `parado bostezo: la mandíbula baja y cambia la boca (${gestos.bocaDif} px)`);
+    ok(gestos.parpadeo.n > 400 && gestos.parpadeoFuera === 0, `parado parpadeo: sólo cambia la zona de los ojos (${gestos.parpadeo.n} px, ${gestos.parpadeoFuera} fuera)`);
+    ok(gestos.oscurosDespues < gestos.oscurosAntes, `parado parpadeo: el parche tapa los ojos (oscuros ${gestos.oscurosAntes} → ${gestos.oscurosDespues})`);
+    ok(gestos.oreja.n > 1000 && gestos.oreja.y[1] <= 150, `parado orejas: cambia sólo la zona de las orejas (${gestos.oreja.n} px, filas ${gestos.oreja.y[0].toFixed(0)}..${gestos.oreja.y[1].toFixed(0)})`);
+    ok(gestos.pata.n > 1000 && gestos.pata.y[0] >= 240, `parado pata: levanta la pata delantera (${gestos.pata.n} px, filas ${gestos.pata.y[0].toFixed(0)}..${gestos.pata.y[1].toFixed(0)})`);
+    ok(gestos.cola.n > 400 && gestos.colaCuerpo === 0, `parado cola: mueve sólo la cola, no la grupa (${gestos.cola.n} px, ${gestos.colaCuerpo} en el cuerpo)`);
+    ok(gestos.anticipa > 5000 && gestos.altoAnticipa < gestos.altoBase - 2, `parado anticipación: sube el cuerpo (${gestos.anticipa} px, alto ${gestos.altoBase.toFixed(0)} → ${gestos.altoAnticipa.toFixed(0)})`);
+    await ch.evalJs(`window.zorro.setPose('stand'), window.zorro.fijarPose({ bosteza: 1 }), 1`);
+    log.push('captura ' + (await ch.captura('s5-stand-bosteza')));
+    await ch.evalJs(`window.zorro.fijarPose({ bosteza: 0, parpado: 1 }), 1`);
+    log.push('captura ' + (await ch.captura('s5-stand-parpadeo')));
+    await ch.evalJs(`window.zorro.fijarPose({ parpado: 0, pata: 1 }), 1`);
+    log.push('captura ' + (await ch.captura('s5-stand-pata')));
+    await ch.evalJs(`window.zorro.fijarPose({ pata: 0 }), window.zorro.setPose('sit'), 1`);
+    ok(await ch.evalJs('window.zorro.estado.t === 0'), 'movimiento reducido: pose parada sin bucle de animación');
+
+    // 5) Gesto 'pararse' con animación: sentado → disolución → parado (sub-gestos,
+    //    incluido el bostezo) → disolución → sentado.
+    await media(false);
+    await abrirLab();
+    const esperarHasta = async (expr, ms) => {
+      const fin = Date.now() + ms;
+      while (Date.now() < fin) {
+        if (await ch.evalJs(expr)) return true;
+        await new Promise((ok) => setTimeout(ok, 60));
+      }
+      return false;
+    };
+    const enDisolucion = await esperarHasta('window.zorro.estado.transicion !== null && window.zorro.estado.transicion > 0.25 && window.zorro.estado.transicion < 0.85', 90000);
+    const rDis = await ch.evalJs('window.zorro.resumen()');
+    ok(enDisolucion && rDis.cobertura > 20000 && rDis.borde === 0, `pararse: disolución sentado→parado en curso (trans ${await ch.evalJs('window.zorro.estado.transicion')}, ${rDis.cobertura} px, borde=${rDis.borde})`);
+    if (enDisolucion) log.push('captura ' + (await ch.captura('s5-stand-pararse-disolucion')));
+    const parado = await esperarHasta("window.zorro.estado.pose === 'stand' && window.zorro.estado.transicion === null", 60000);
+    const rPar = await ch.evalJs('window.zorro.resumen()');
+    ok(parado && rPar.cobertura > 20000 && rPar.borde === 0, `pararse: queda parado sin recorte (${rPar.cobertura} px, borde=${rPar.borde})`);
+    if (parado) log.push('captura ' + (await ch.captura('s5-stand-parado')));
+    const bostezaParado = await esperarHasta("window.zorro.estado.pose === 'stand' && window.zorro.pose.bosteza > 0.5", 60000);
+    ok(bostezaParado, 'pararse: mientras está parado hace sub-gestos (bosteza)');
+    if (bostezaParado) log.push('captura ' + (await ch.captura('s5-stand-bosteza-gesto')));
+    const vuelveDisol = await esperarHasta("window.zorro.estado.transicion !== null && window.zorro.estado.transicion > 0.25 && window.zorro.estado.transicion < 0.85 && window.zorro.estado.pose === 'stand'", 60000);
+    const rVuelta = await ch.evalJs('window.zorro.resumen()');
+    ok(vuelveDisol && rVuelta.cobertura > 20000 && rVuelta.borde === 0, `pararse: disolución parado→sentado (${rVuelta.cobertura} px, borde=${rVuelta.borde})`);
+    const sentado = await esperarHasta("window.zorro.estado.pose === 'sit' && window.zorro.estado.transicion === null", 60000);
+    ok(sentado, 'pararse: vuelve a sentarse solo');
   },
 };
 

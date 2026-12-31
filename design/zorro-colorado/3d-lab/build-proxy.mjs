@@ -34,13 +34,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FOX } from './fox-mesh.mjs';
+import { FOX as FOX_SIT } from './fox-mesh.mjs';
+import { FOX as FOX_STAND } from './fox-mesh-stand.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-export const Q_SCALE = 440;
-export const P0Y = 0.6045;                 // world -> p: p.y = world.y - P0Y
-export const Q_Y_OFFSET = -P0Y * Q_SCALE;  // -265.98: q.y = world.y*440 - 265.98
+export const Q_SCALE = 440;              // pose sentada (compat)
+export const P0Y = 0.6045;
+export const Q_Y_OFFSET = -P0Y * Q_SCALE;
 
 export const PROXY_CFG = {
   cell: 0.024,      // tamaño de celda de la grilla en unidades del mundo
@@ -54,9 +55,6 @@ const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
-const worldToQ = (w) => [w[0] * Q_SCALE, w[1] * Q_SCALE + Q_Y_OFFSET, w[2] * Q_SCALE];
-const worldToP = (w) => [w[0], w[1] - P0Y, w[2]];
-
 // Canales de peso por vértice y piezas reales que alimentan cada canal.
 export const WEIGHT_CHANNELS = ['head', 'jaw', 'earL', 'earR', 'legL', 'legR', 'torso', 'tail'];
 export const CHANNEL_PARTS = {
@@ -68,6 +66,27 @@ export const CHANNEL_PARTS = {
   legR: ['leg-right'],
   torso: ['body', 'bib', 'hind-left', 'hind-right'],
   tail: ['tail'],
+};
+// Pose parada: el cuello entra en torso (su peso de cabeza sale por cercanía a
+// las piezas de la cabeza, así la nuca dobla suave entre cuerpo y cabeza).
+export const CHANNEL_PARTS_STAND = {
+  ...CHANNEL_PARTS,
+  torso: ['body', 'bib', 'neck', 'hind-left', 'hind-right'],
+};
+
+// Cada pose: malla, qMapping (q = (world - offset) * qScale) y archivos.
+export const PROXY_POSES = {
+  sit: {
+    name: 'sit', mesh: FOX_SIT, qScale: 440, offset: [0, 0.6045, 0],
+    channelParts: CHANNEL_PARTS, meshFile: 'fox-mesh.mjs',
+    bin: 'fox-proxy-mesh.bin', json: 'fox-proxy-mesh.json', atlas: 'fox-atlas.json',
+  },
+  stand: {
+    name: 'stand', mesh: FOX_STAND, qScale: 430, offset: [0, 0.618558, -0.1495],
+    cfg: { ...PROXY_CFG, splitZ: -0.02, zPadFront: 0.012, zPadBack: 0.012 },
+    channelParts: CHANNEL_PARTS_STAND, meshFile: 'fox-mesh-stand.mjs',
+    bin: 'fox-proxy-mesh-stand.bin', json: 'fox-proxy-mesh-stand.json', atlas: 'fox-atlas-stand.json',
+  },
 };
 export const WEIGHT_BLEND = 0.012; // ancho de la rampa en costuras (mundo, ~media celda)
 
@@ -103,12 +122,12 @@ function distPointTri(p, a, b, c) {
 }
 
 // Pesos por vértice: para cada canal, 1 - (dist_canal - dist_min) / blend.
-function computeWeights(vertsWorld) {
+function computeWeights(mesh, channelParts, vertsWorld) {
   const nv = vertsWorld.length;
-  const parts = Object.keys(CHANNEL_PARTS).flatMap((c) => CHANNEL_PARTS[c]).filter((v, i, a) => a.indexOf(v) === i);
+  const parts = Object.keys(channelParts).flatMap((c) => channelParts[c]).filter((v, i, a) => a.indexOf(v) === i);
   const trisByPart = {};
   for (const pn of parts) trisByPart[pn] = [];
-  for (const t of FOX.triangles) if (trisByPart[t.part]) trisByPart[t.part].push([FOX.vertices[t.a], FOX.vertices[t.b], FOX.vertices[t.c]]);
+  for (const t of mesh.triangles) if (trisByPart[t.part]) trisByPart[t.part].push([mesh.vertices[t.a], mesh.vertices[t.b], mesh.vertices[t.c]]);
   const dPart = {};
   const out = new Float32Array(nv * WEIGHT_CHANNELS.length);
   for (let i = 0; i < nv; i++) {
@@ -125,17 +144,21 @@ function computeWeights(vertsWorld) {
     }
     WEIGHT_CHANNELS.forEach((ch, ci) => {
       let dc = Infinity;
-      for (const pn of CHANNEL_PARTS[ch]) if (dPart[pn] < dc) dc = dPart[pn];
+      for (const pn of channelParts[ch]) if (dPart[pn] < dc) dc = dPart[pn];
       out[i * WEIGHT_CHANNELS.length + ci] = Math.max(0, Math.min(1, 1 - (dc - dmin) / WEIGHT_BLEND));
     });
   }
   return out;
 }
 
-export function buildProxy(cfg = PROXY_CFG) {
-  const V = FOX.vertices;
-  const T = FOX.triangles;
+export function buildProxy(pose = PROXY_POSES.sit, cfg = PROXY_CFG) {
+  const mesh = pose.mesh;
+  const off = pose.offset;
+  const worldToP = (w) => [w[0] - off[0], w[1] - off[1], w[2] - off[2]];
+  const V = mesh.vertices;
+  const T = mesh.triangles;
   const h = cfg.cell;
+  const lobeGap = cfg.lobeGap ?? 0.07; // separación mínima (mundo) entre lóbulos de una columna
 
   // --- bounding box del zorro en el mundo, con un margen de una celda
   let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
@@ -151,7 +174,7 @@ export function buildProxy(cfg = PROXY_CFG) {
   const tri2 = T.map((t) => {
     const a = V[t.a], b = V[t.b], c = V[t.c];
     return {
-      a, b, c,
+      part: t.part, a, b, c,
       minx: Math.min(a[0], b[0], c[0]), maxx: Math.max(a[0], b[0], c[0]),
       miny: Math.min(a[1], b[1], c[1]), maxy: Math.max(a[1], b[1], c[1]),
     };
@@ -166,27 +189,59 @@ export function buildProxy(cfg = PROXY_CFG) {
     if (u < -1e-9 || v < -1e-9 || w < -1e-9) return null;
     return [u, v, w];
   };
-  const hit2D = (x, y) => {
+  const hitsAt = (x, y) => {
+    const hits = [];
     for (const t of tri2) {
       if (x < t.minx - 1e-9 || x > t.maxx + 1e-9 || y < t.miny - 1e-9 || y > t.maxy + 1e-9) continue;
-      if (bary2(t, x, y)) return true;
+      const bc = bary2(t, x, y);
+      if (!bc) continue;
+      hits.push(bc[0] * t.a[2] + bc[1] * t.b[2] + bc[2] * t.c[2]);
     }
-    return false;
+    return hits;
   };
   const zRangeAt = (x, y) => {
+    const hits = hitsAt(x, y);
+    if (!hits.length) return null;
     let zMax = -Infinity, zMin = Infinity;
+    for (const z of hits) { if (z > zMax) zMax = z; if (z < zMin) zMin = z; }
+    return [zMax, zMin];
+  };
+  // Lóbulos en z de una columna. Los golpes se agrupan por pieza y se emparejan
+  // (entra/sale, regla par-impar: cada pieza es un volumen cerrado), se
+  // deduplican los golpes coincidentes en aristas y se fusionan los intervalos
+  // separados por menos de lobeGap. Devuelve [[zFront, zBack], ...] de adelante
+  // hacia atrás: así las patas delanteras/traseras y la cola quedan en lóbulos
+  // distintos y la cáscara no tapa los huecos entre ellas.
+  const lobesAt = (x, y) => {
+    const byPart = new Map();
     for (const t of tri2) {
       if (x < t.minx - 1e-9 || x > t.maxx + 1e-9 || y < t.miny - 1e-9 || y > t.maxy + 1e-9) continue;
       const bc = bary2(t, x, y);
       if (!bc) continue;
       const z = bc[0] * t.a[2] + bc[1] * t.b[2] + bc[2] * t.c[2];
-      if (z > zMax) zMax = z;
-      if (z < zMin) zMin = z;
+      if (!byPart.has(t.part)) byPart.set(t.part, []);
+      byPart.get(t.part).push(z);
     }
-    return zMax === -Infinity ? null : [zMax, zMin];
+    if (!byPart.size) return null;
+    const ivs = [];
+    for (const hs of byPart.values()) {
+      hs.sort((a, b) => b - a);
+      const u = [];
+      for (const z of hs) if (!u.length || u[u.length - 1] - z > 1e-5) u.push(z);
+      if (u.length % 2 === 0) { for (let k = 0; k + 1 < u.length; k += 2) ivs.push([u[k], u[k + 1]]); }
+      else { for (const z of u) ivs.push([z, z]); }
+    }
+    ivs.sort((a, b) => b[0] - a[0]);
+    const merged = [];
+    for (const iv of ivs) {
+      if (merged.length && merged[merged.length - 1][1] - iv[0] < lobeGap) {
+        merged[merged.length - 1][1] = Math.min(merged[merged.length - 1][1], iv[1]);
+      } else merged.push([iv[0], iv[1]]);
+    }
+    return merged;
   };
 
-  // --- celdas incluidas (subgrilla 5×5) y rango z de respaldo por celda
+  // --- celdas de la capa 0 (silueta, subgrilla 5×5) y rango z de respaldo
   const cellIn = new Uint8Array(cw * ch);
   const cellZ = new Float64Array(cw * ch * 2).fill(0);
   const cellZn = new Uint8Array(cw * ch);
@@ -207,7 +262,7 @@ export function buildProxy(cfg = PROXY_CFG) {
             hit = true;
             const z = bc[0] * t.a[2] + bc[1] * t.b[2] + bc[2] * t.c[2];
             zfSum += z; zbSum += z; zN++;
-            break; // alcanza con el primer triángulo que tapa el punto
+            break;
           }
         }
       }
@@ -222,123 +277,233 @@ export function buildProxy(cfg = PROXY_CFG) {
     }
   }
 
-  // --- nodos activos (esquinas de celdas incluidas) y su z (rayo en z)
-  const nodeAct = new Uint8Array(nx * ny);
-  for (let j = 0; j < ch; j++) {
-    for (let i = 0; i < cw; i++) {
-      if (!cellIn[j * cw + i]) continue;
-      nodeAct[j * nx + i] = 1;
-      nodeAct[j * nx + i + 1] = 1;
-      nodeAct[(j + 1) * nx + i] = 1;
-      nodeAct[(j + 1) * nx + i + 1] = 1;
+  // --- dilatación opcional de la máscara de celdas (N celdas): engorda la
+  // cáscara para cubrir bordes finos y huecos entre patas en yaws oblicuos.
+  if (cfg.dilate) {
+    for (let pass = 0; pass < cfg.dilate; pass++) {
+      const src = Uint8Array.from(cellIn);
+      for (let j = 0; j < ch; j++) {
+        for (let i = 0; i < cw; i++) {
+          if (src[j * cw + i]) continue;
+          let hit = false;
+          for (let dj = -1; dj <= 1 && !hit; dj++) {
+            for (let di = -1; di <= 1 && !hit; di++) {
+              const ii = i + di, jj = j + dj;
+              if (ii < 0 || jj < 0 || ii >= cw || jj >= ch) continue;
+              if (src[jj * cw + ii]) hit = true;
+            }
+          }
+          if (hit) { cellIn[j * cw + i] = 1; included++; }
+        }
+      }
     }
   }
-  const nf = new Float64Array(nx * ny).fill(NaN);
-  const nb = new Float64Array(nx * ny).fill(NaN);
+
+  // --- modo splitZ (zorro parado): cada columna se parte en dos capas por un
+  // plano z = splitZ: capa A = la parte del zorro con z >= splitZ (cabeza,
+  // pecho, patas delanteras, lomo), capa B = z <= splitZ (patas traseras,
+  // vientre atrás, cola). Cada capa es una cáscara aparte: así los huecos
+  // entre patas delanteras y traseras (y entre lomo y cola) no se rellenan.
+  const splitZ = cfg.splitZ;
+  const nodeA = new Array(nx * ny).fill(null);
+  const nodeB = new Array(nx * ny).fill(null);
+  if (splitZ != null) {
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const L = lobesAt(gx(i), gy(j));
+        if (!L) continue;
+        let a = null, b = null;
+        for (const [zf, zb] of L) {
+          if (zf > splitZ) {
+            const iv = [zf, Math.max(zb, splitZ)];
+            if (!a) a = iv; else { a[0] = Math.max(a[0], iv[0]); a[1] = Math.min(a[1], iv[1]); }
+          }
+          if (zb < splitZ) {
+            const iv = [Math.min(zf, splitZ), zb];
+            if (!b) b = iv; else { b[0] = Math.max(b[0], iv[0]); b[1] = Math.min(b[1], iv[1]); }
+          }
+        }
+        nodeA[j * nx + i] = a;
+        nodeB[j * nx + i] = b;
+      }
+    }
+  }
+
+  const pVerts = [];
+  const tris = [];
   let activeNodes = 0;
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const n = j * nx + i;
-      if (!nodeAct[n]) continue;
-      activeNodes++;
-      const zr = zRangeAt(gx(i), gy(j));
-      if (zr) { nf[n] = zr[0]; nb[n] = zr[1]; }
+  let rimEdges = 0;
+  let extraCells = 0;
+  const nLayers = splitZ != null ? 2 : 1;
+
+  for (let layer = 0; layer < nLayers; layer++) {
+    // celdas y z por nodo de esta capa
+    let cells;
+    const nf = new Float64Array(nx * ny).fill(NaN);
+    const nb = new Float64Array(nx * ny).fill(NaN);
+    if (layer === 0) {
+      cells = cellIn;
+      const nodeAct = new Uint8Array(nx * ny);
+      for (let j = 0; j < ch; j++) {
+        for (let i = 0; i < cw; i++) {
+          if (!cellIn[j * cw + i]) continue;
+          nodeAct[j * nx + i] = 1;
+          nodeAct[j * nx + i + 1] = 1;
+          nodeAct[(j + 1) * nx + i] = 1;
+          nodeAct[(j + 1) * nx + i + 1] = 1;
+        }
+      }
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const n = j * nx + i;
+          if (!nodeAct[n]) continue;
+          activeNodes++;
+          if (splitZ != null) {
+            const iv = nodeA[n];
+            if (iv) { nf[n] = iv[0]; nb[n] = iv[1]; }
+          } else {
+            const zr = zRangeAt(gx(i), gy(j));
+            if (zr) { nf[n] = zr[0]; nb[n] = zr[1]; }
+          }
+        }
+      }
+      // nodos activos sin impacto directo: promedio de vecinos con impacto
+      for (let pass = 0; pass < 3; pass++) {
+        const src = { f: Float64Array.from(nf), b: Float64Array.from(nb) };
+        for (let j = 0; j < ny; j++) {
+          for (let i = 0; i < nx; i++) {
+            const n = j * nx + i;
+            if (!nodeAct[n] || !Number.isNaN(nf[n])) continue;
+            let fs = 0, bs = 0, cnt = 0;
+            for (let r = 1; r <= 2; r++) {
+              for (let dj = -r; dj <= r; dj++) {
+                for (let di = -r; di <= r; di++) {
+                  if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+                  const ii = i + di, jj = j + dj;
+                  if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+                  const m = jj * nx + ii;
+                  if (!Number.isNaN(src.f[m])) { fs += src.f[m]; bs += src.b[m]; cnt++; }
+                }
+              }
+              if (cnt) break;
+            }
+            if (cnt) { nf[n] = fs / cnt; nb[n] = bs / cnt; }
+          }
+        }
+      }
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const n = j * nx + i;
+          if (!nodeAct[n] || !Number.isNaN(nf[n])) continue;
+          let fs = 0, bs = 0, cnt = 0;
+          for (let dj = -1; dj <= 0; dj++) {
+            for (let di = -1; di <= 0; di++) {
+              const ci = i + di, cj = j + dj;
+              if (ci < 0 || cj < 0 || ci >= cw || cj >= ch) continue;
+              const k = cj * cw + ci;
+              if (cellZn[k]) { fs += cellZ[k * 2]; bs += cellZ[k * 2 + 1]; cnt++; }
+            }
+          }
+          if (cnt) { nf[n] = fs / cnt; nb[n] = bs / cnt; } else { nf[n] = 0; nb[n] = 0; }
+        }
+      }
+    } else {
+      // capa B: celdas de la silueta con al menos una esquina con intervalo en
+      // z <= splitZ; las esquinas sin B se rellenan desde vecinos con B (1-2
+      // anillos), así los bordes finos (cola, patas traseras) no se pierden.
+      cells = new Uint8Array(cw * ch);
+      const nodeBact = new Uint8Array(nx * ny);
+      for (let j = 0; j < ch; j++) {
+        for (let i = 0; i < cw; i++) {
+          if (!cellIn[j * cw + i]) continue;
+          const ns = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i];
+          let any = false;
+          for (const n of ns) if (nodeB[n]) { any = true; break; }
+          if (!any) continue;
+          cells[j * cw + i] = 1;
+          extraCells++;
+          for (const n of ns) nodeBact[n] = 1;
+        }
+      }
+      for (let n = 0; n < nx * ny; n++) {
+        if (!nodeBact[n]) continue;
+        if (nodeB[n]) { nf[n] = nodeB[n][0]; nb[n] = nodeB[n][1]; }
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        const src = { f: Float64Array.from(nf), b: Float64Array.from(nb) };
+        for (let j = 0; j < ny; j++) {
+          for (let i = 0; i < nx; i++) {
+            const n = j * nx + i;
+            if (!nodeBact[n] || !Number.isNaN(nf[n])) continue;
+            let fs = 0, bs = 0, cnt = 0;
+            for (let r = 1; r <= 2; r++) {
+              for (let dj = -r; dj <= r; dj++) {
+                for (let di = -r; di <= r; di++) {
+                  if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+                  const ii = i + di, jj = j + dj;
+                  if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+                  const m = jj * nx + ii;
+                  if (!Number.isNaN(src.f[m])) { fs += src.f[m]; bs += src.b[m]; cnt++; }
+                }
+              }
+              if (cnt) break;
+            }
+            if (cnt) { nf[n] = fs / cnt; nb[n] = bs / cnt; }
+          }
+        }
+      }
+      for (let n = 0; n < nx * ny; n++) {
+        if (!nodeBact[n] || !Number.isNaN(nf[n])) continue;
+        nf[n] = splitZ; nb[n] = splitZ; // último recurso: sobre el plano de corte
+      }
     }
-  }
-  // nodos activos sin impacto directo: promedio de vecinos con impacto (anillos 1..3)
-  // y, si no hay, z de la celda incluida adyacente.
-  for (let pass = 0; pass < 3; pass++) {
-    const src = { f: Float64Array.from(nf), b: Float64Array.from(nb) };
+
+    // vértices de la capa: por nodo activo, frontal y trasero (p space)
+    const nodeVid = new Int32Array(nx * ny).fill(-1);
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const n = j * nx + i;
-        if (!nodeAct[n] || !Number.isNaN(nf[n])) continue;
-        let fs = 0, bs = 0, cnt = 0;
-        for (let r = 1; r <= 2; r++) {
-          for (let dj = -r; dj <= r; dj++) {
-            for (let di = -r; di <= r; di++) {
-              if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
-              const ii = i + di, jj = j + dj;
-              if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
-              const m = jj * nx + ii;
-              if (!Number.isNaN(src.f[m])) { fs += src.f[m]; bs += src.b[m]; cnt++; }
-            }
-          }
-          if (cnt) break;
-        }
-        if (cnt) { nf[n] = fs / cnt; nb[n] = bs / cnt; }
+        if (Number.isNaN(nf[n])) continue;
+        const x = gx(i), y = gy(j);
+        const zf = nf[n] + cfg.zPadFront;
+        const zb = Math.min(nf[n], nb[n]) - cfg.zPadBack;
+        nodeVid[n] = pVerts.length;
+        pVerts.push(worldToP([x, y, zf]));
+        pVerts.push(worldToP([x, y, zb]));
       }
     }
-  }
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const n = j * nx + i;
-      if (!nodeAct[n] || !Number.isNaN(nf[n])) continue;
-      // último recurso: z de las celdas incluidas que tocan el nodo
-      let fs = 0, bs = 0, cnt = 0;
-      for (let dj = -1; dj <= 0; dj++) {
-        for (let di = -1; di <= 0; di++) {
-          const ci = i + di, cj = j + dj;
-          if (ci < 0 || cj < 0 || ci >= cw || cj >= ch) continue;
-          const k = cj * cw + ci;
-          if (cellZn[k]) { fs += cellZ[k * 2]; bs += cellZ[k * 2 + 1]; cnt++; }
+
+    // triángulos de la capa: tapa frontal (+z), tapa trasera (-z) y canto
+    const F = (n) => nodeVid[n];
+    const B = (n) => nodeVid[n] + 1;
+    const cellAt = (i, j) => (i < 0 || j < 0 || i >= cw || j >= ch ? 0 : cells[j * cw + i]);
+    for (let j = 0; j < ch; j++) {
+      for (let i = 0; i < cw; i++) {
+        if (!cells[j * cw + i]) continue;
+        const a = j * nx + i;
+        const b = j * nx + (i + 1);
+        const c = (j + 1) * nx + (i + 1);
+        const d = (j + 1) * nx + i;
+        tris.push(F(a), F(b), F(c), F(a), F(c), F(d));
+        tris.push(B(a), B(d), B(c), B(a), B(c), B(b));
+        const edges = [
+          [a, b, cellAt(i, j - 1)],
+          [b, c, cellAt(i + 1, j)],
+          [c, d, cellAt(i, j + 1)],
+          [d, a, cellAt(i - 1, j)],
+        ];
+        for (const [n0, n1, neigh] of edges) {
+          if (neigh) continue;
+          rimEdges++;
+          tris.push(F(n0), B(n0), B(n1), F(n0), B(n1), F(n1));
         }
-      }
-      if (cnt) { nf[n] = fs / cnt; nb[n] = bs / cnt; } else { nf[n] = 0; nb[n] = 0; }
-    }
-  }
-
-  // --- vértices: por nodo activo, uno frontal y uno trasero (p space)
-  const nodeVid = new Int32Array(nx * ny).fill(-1);
-  const pVerts = [];
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const n = j * nx + i;
-      if (!nodeAct[n]) continue;
-      const x = gx(i), y = gy(j);
-      const zf = nf[n] + cfg.zPadFront;
-      const zb = Math.min(nf[n], nb[n]) - cfg.zPadBack;
-      nodeVid[n] = pVerts.length;
-      pVerts.push(worldToP([x, y, zf]));
-      pVerts.push(worldToP([x, y, zb]));
-    }
-  }
-
-  // --- triángulos: tapa frontal (+z), tapa trasera (-z) y canto
-  const tris = [];
-  const F = (n) => nodeVid[n];
-  const B = (n) => nodeVid[n] + 1;
-  const cellAt = (i, j) => (i < 0 || j < 0 || i >= cw || j >= ch ? 0 : cellIn[j * cw + i]);
-  let rimEdges = 0;
-  for (let j = 0; j < ch; j++) {
-    for (let i = 0; i < cw; i++) {
-      if (!cellIn[j * cw + i]) continue;
-      const a = j * nx + i;            // (i, j)
-      const b = j * nx + (i + 1);      // (i+1, j)
-      const c = (j + 1) * nx + (i + 1);// (i+1, j+1)
-      const d = (j + 1) * nx + i;      // (i, j+1)
-      // tapa frontal (normal +z)
-      tris.push(F(a), F(b), F(c), F(a), F(c), F(d));
-      // tapa trasera (normal -z)
-      tris.push(B(a), B(d), B(c), B(a), B(c), B(b));
-      // canto: aristas CCW (a→b, b→c, c→d, d→a) que dan a una celda vacía
-      const edges = [
-        [a, b, cellAt(i, j - 1)],
-        [b, c, cellAt(i + 1, j)],
-        [c, d, cellAt(i, j + 1)],
-        [d, a, cellAt(i - 1, j)],
-      ];
-      for (const [n0, n1, neigh] of edges) {
-        if (neigh) continue;
-        rimEdges++;
-        tris.push(F(n0), B(n0), B(n1), F(n0), B(n1), F(n1));
       }
     }
   }
 
   // --- pesos por vértice (piezas reales): se calcula en mundo y se guarda en p
-  const worldVerts = pVerts.map((p) => [p[0], p[1] + P0Y, p[2]]);
-  const weights = computeWeights(worldVerts);
+  const worldVerts = pVerts.map((p) => [p[0] + off[0], p[1] + off[1], p[2] + off[2]]);
+  const weights = computeWeights(mesh, pose.channelParts, worldVerts);
   const weightCounts = {};
   WEIGHT_CHANNELS.forEach((ch, ci) => {
     let n = 0;
@@ -350,8 +515,8 @@ export function buildProxy(cfg = PROXY_CFG) {
   const bP = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   for (const p of pVerts) for (let k = 0; k < 3; k++) { bP.min[k] = Math.min(bP.min[k], p[k]); bP.max[k] = Math.max(bP.max[k], p[k]); }
   const bQ = {
-    min: bP.min.map((v, k) => round3(v * Q_SCALE)),
-    max: bP.max.map((v, k) => round3(v * Q_SCALE)),
+    min: bP.min.map((v) => round3(v * pose.qScale)),
+    max: bP.max.map((v) => round3(v * pose.qScale)),
   };
   return {
     vertices: pVerts,
@@ -366,6 +531,8 @@ export function buildProxy(cfg = PROXY_CFG) {
       gridRows: ny,
       cells: cw * ch,
       includedCells: included,
+      extraCells,
+      layers: nLayers,
       activeNodes,
       rimEdges,
       cell: h,
@@ -378,6 +545,7 @@ export function buildProxy(cfg = PROXY_CFG) {
     boundsP: { min: bP.min.map(round3), max: bP.max.map(round3) },
     boundsQ: bQ,
     includedCellSet: { cellIn, cw, ch, nx, ny, x0, y0, h },
+    pose,
   };
 }
 
@@ -425,9 +593,12 @@ export function decodeProxyBin(buf) {
 }
 
 export function proxyMeta(proxy) {
+  const pose = proxy.pose;
+  const off = pose.offset;
   return {
     format: 'fox-proxy-mesh v2',
-    bin: 'fox-proxy-mesh.bin',
+    pose: pose.name,
+    bin: pose.bin,
     layout: {
       header: 'u16 vertexCount, u16 indexCount, u16 weightChannels (8), u16 reserved (little-endian)',
       vertices: 'int16[vertexCount*3] = p * 32767 (atributo p normalizado, como collie.bin)',
@@ -436,17 +607,18 @@ export function proxyMeta(proxy) {
       bytes: 8 + proxy.stats.vertices * 6 + proxy.stats.vertices * 8 + proxy.stats.indexCount * 2,
     },
     weightChannels: WEIGHT_CHANNELS,
-    weightNote: 'pesos por vértice = 1 - (dist_canal - dist_min)/blend contra las piezas reales de fox-mesh.mjs; la cola (canal tail) no comparte vértice con torso/cadera',
+    weightNote: `pesos por vértice = 1 - (dist_canal - dist_min)/blend contra las piezas reales de ${pose.meshFile}; la cola (canal tail) no comparte vértice con torso/cadera`,
+    channelParts: pose.channelParts,
     weightBlend: proxy.stats.weightBlend,
     weightCounts: proxy.stats.weightCounts,
     vertexCount: proxy.stats.vertices,
     indexCount: proxy.stats.indexCount,
     triangleCount: proxy.stats.triangles,
-    space: 'model-p: es el atributo `p` del shader; q = p * 440',
-    qScale: Q_SCALE,
-    worldToP: 'p = world - [0, 0.6045, 0]',
-    pToWorld: 'world = p + [0, 0.6045, 0]',
-    worldToQ: 'q = world * 440 + [0, -265.98, 0] = p * 440',
+    space: `model-p: es el atributo \`p\` del shader; q = p * ${pose.qScale}`,
+    qScale: pose.qScale,
+    worldToP: `p = world - [${off.join(', ')}]`,
+    pToWorld: `world = p + [${off.join(', ')}]`,
+    worldToQ: `q = (world - [${off.join(', ')}]) * ${pose.qScale} = p * ${pose.qScale}`,
     boundsP: proxy.boundsP,
     boundsQ: proxy.boundsQ,
     grid: {
@@ -456,31 +628,38 @@ export function proxyMeta(proxy) {
       includedCells: proxy.stats.includedCells,
       activeNodes: proxy.stats.activeNodes,
       rimEdges: proxy.stats.rimEdges,
+      layers: proxy.stats.layers,
+      extraCells: proxy.stats.extraCells,
       weights: proxy.stats.weightChannels,
       zPadFront: proxy.stats.zPadFront,
       zPadBack: proxy.stats.zPadBack,
       note: 'cáscara cerrada: tapa frontal (z máximo) + tapa trasera (z mínimo) + canto; una celda entra si su subgrilla 5×5 toca la silueta',
     },
-    atlas: 'ver fox-atlas.json (mismo directorio)',
+    atlas: `ver ${pose.atlas} (mismo directorio)`,
   };
 }
 
 function main() {
-  const t0 = Date.now();
-  const proxy = buildProxy();
-  const bin = encodeProxyBin(proxy);
-  const meta = proxyMeta(proxy);
-  const binPath = join(HERE, 'fox-proxy-mesh.bin');
-  const jsonPath = join(HERE, 'fox-proxy-mesh.json');
-  writeFileSync(binPath, bin);
-  writeFileSync(jsonPath, JSON.stringify(meta, null, 2) + '\n');
-  const s = proxy.stats;
-  console.log(`proxy: ${s.vertices} vértices, ${s.triangles} triángulos (${s.indexCount} índices), grilla ${s.gridCols}x${s.gridRows} celda=${s.cell}, celdas=${s.includedCells}/${s.cells}, canto=${s.rimEdges} aristas`);
-  console.log(`pesos >0.5: ${Object.entries(proxy.weightCounts).map(([k, v]) => k + ' ' + v).join(', ')}`);
-  console.log(`bounds p: x ${proxy.boundsP.min[0]}..${proxy.boundsP.max[0]}, y ${proxy.boundsP.min[1]}..${proxy.boundsP.max[1]}, z ${proxy.boundsP.min[2]}..${proxy.boundsP.max[2]}`);
-  console.log(`bounds q: x ${proxy.boundsQ.min[0]}..${proxy.boundsQ.max[0]}, y ${proxy.boundsQ.min[1]}..${proxy.boundsQ.max[1]}, z ${proxy.boundsQ.min[2]}..${proxy.boundsQ.max[2]}`);
-  console.log(`escrito: ${binPath} (${(bin.length / 1024).toFixed(1)} KB), ${jsonPath}`);
-  console.log(`total ${Date.now() - t0} ms`);
+  const args = process.argv.slice(2);
+  const which = args.includes('--all') ? ['sit', 'stand'] : args.includes('--stand') ? ['stand'] : ['sit'];
+  for (const name of which) {
+    const t0 = Date.now();
+    const pose = PROXY_POSES[name];
+    const proxy = buildProxy(pose, pose.cfg ?? PROXY_CFG);
+    const bin = encodeProxyBin(proxy);
+    const meta = proxyMeta(proxy);
+    const binPath = join(HERE, pose.bin);
+    const jsonPath = join(HERE, pose.json);
+    writeFileSync(binPath, bin);
+    writeFileSync(jsonPath, JSON.stringify(meta, null, 2) + '\n');
+    const s = proxy.stats;
+    console.log(`[${name}] proxy: ${s.vertices} vértices, ${s.triangles} triángulos (${s.indexCount} índices), grilla ${s.gridCols}x${s.gridRows} celda=${s.cell}, celdas=${s.includedCells}/${s.cells} (+${s.extraCells} extra en ${s.layers} capas), canto=${s.rimEdges} aristas`);
+    console.log(`[${name}] pesos >0.5: ${Object.entries(proxy.weightCounts).map(([k, v]) => k + ' ' + v).join(', ')}`);
+    console.log(`[${name}] bounds p: x ${proxy.boundsP.min[0]}..${proxy.boundsP.max[0]}, y ${proxy.boundsP.min[1]}..${proxy.boundsP.max[1]}, z ${proxy.boundsP.min[2]}..${proxy.boundsP.max[2]}`);
+    console.log(`[${name}] bounds q: x ${proxy.boundsQ.min[0]}..${proxy.boundsQ.max[0]}, y ${proxy.boundsQ.min[1]}..${proxy.boundsQ.max[1]}, z ${proxy.boundsQ.min[2]}..${proxy.boundsQ.max[2]}`);
+    console.log(`[${name}] escrito: ${pose.bin} (${(bin.length / 1024).toFixed(1)} KB), ${pose.json}`);
+    console.log(`[${name}] total ${Date.now() - t0} ms`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === (await import('node:url')).pathToFileURL(process.argv[1]).href) main();
